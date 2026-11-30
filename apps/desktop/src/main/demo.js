@@ -215,6 +215,7 @@ function createDemoHost(opts = {}) {
     'app:quit': () => { if (opts.quit) opts.quit(); },
     'window:setIcon': () => false,
     'window:toggleFullscreen': () => {},
+    'window:mini': (on) => !!on,
     'screenshot:save': () => ({ ok: true, path: '~/Pictures/Lurkbox/Lurkbox-demo.png' }),
     'settings:get': () => ({ ...settings }),
     'settings:set': (patch) => {

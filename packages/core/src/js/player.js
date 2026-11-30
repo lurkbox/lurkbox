@@ -866,6 +866,7 @@ export class Player {
   }
 
   close() {
+    if (this.mini) this.setMini(false);
     if (this.linePick) this.endLinePick({ toComposer: false });
     if (this.vodTimeline) { vlog(this.vodTimeline.finish('left before PLAYING')); this.vodTimeline = null; }
     this.saveResume();
@@ -1486,6 +1487,7 @@ export class Player {
     const raid = el('div', { class: 'po-pop-note' });
     const engine = button('', () => this.switchEngine(), { class: 'po-item', dataset: { focusKey: 'pop-engine' } });
     const sleep = button('', () => this.pickSleepTimer(), { class: 'po-item', dataset: { focusKey: 'pop-sleep' } });
+    const mini = state.info.miniPlayer && window.lurkbox.setMiniPlayer ? button([icon('mini', 'po-item-icon'), el('span', {}, 'Mini player')], () => { this.pop.close({ returnFocus: false }); this.setMini(true); }, { class: 'po-item', dataset: { focusKey: 'pop-mini' } }) : null;
     const shot = window.lurkbox.saveScreenshot ? button([icon('camera', 'po-item-icon'), el('span', {}, 'Save a screenshot')], () => this.saveScreenshot(), { class: 'po-item', hidden: true, dataset: { focusKey: 'pop-shot' } }) : null;
     // "Resume multi-view": shown once the last set (per account) turns out to have two or more channels live.
     const resume = !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Resume multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.resumeMulti(); }, { class: 'po-item', hidden: true, dataset: { focusKey: 'pop-multi-resume' } }) : null;
@@ -1519,6 +1521,7 @@ export class Player {
       this.current && this.current.kind === 'live' && !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Add stream to multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.watchWith(this.current); }, { class: 'po-item', dataset: { focusKey: 'pop-multi' } }) : null,
       resume,
       window.lurkbox.toggleFullscreen ? button([icon('fullscreen', 'po-item-icon'), el('span', {}, 'Fullscreen')], () => window.lurkbox.toggleFullscreen(), { class: 'po-item', dataset: { focusKey: 'pop-fullscreen' } }) : null,
+      mini,
       sleep,
       shot,
     ];
@@ -1543,6 +1546,22 @@ export class Player {
     };
     update();
     return { title: 'More', body: el('div', { class: 'po-pop-body po-list' }, info, raid, extra, ...items.filter(Boolean)), initial: () => extra.querySelector('.focusable') || items[0], update };
+  }
+
+  /** Mini player (desktop outside Game Mode): a small always-on-top window with only the video. */
+  async setMini(on) {
+    if (!window.lurkbox.setMiniPlayer) return;
+    const now = await window.lurkbox.setMiniPlayer(!!on).catch(() => false);
+    this.mini = !!now;
+    document.body.classList.toggle('mini-player', this.mini);
+    const stage = document.getElementById('player-stage');
+    let btn = stage && stage.querySelector('.mini-restore');
+    if (this.mini && stage && !btn) {
+      btn = el('button', { class: 'mini-restore', title: 'Back to the full window', 'aria-label': 'Back to the full window' }, '⤢');
+      btn.addEventListener('click', () => this.setMini(false));
+      stage.append(btn);
+    }
+    if (!this.mini && btn) btn.remove();
   }
 
   /** Minutes left on the sleep timer (rounded up), or null when it's off. */
@@ -2140,6 +2159,7 @@ export class Player {
   }
 
   handleAction(action, source = 'pad') {
+    if (this.mini) { this.setMini(false); return true; } // any button brings the full window back
     if (this.cpop.isOpen) {
       this.cpop.handle(action, source); // B closes it (focus back to the composer's button), A, D-pad, LB/RB tabs, X/Y
       return true;

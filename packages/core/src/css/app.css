@@ -494,6 +494,11 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
    overlapped), so the iframe itself ignores the pointer instead: hover and
    clicks land on #player-stage and the embed's native UI never wakes up. */
 #player-host, #player-host iframe { pointer-events: none !important; }
+/* Mini player (desktop, More → Mini player): only the video, draggable; the corner button or any controller button restores. */
+body.mini-player #chat, body.mini-player #player-overlay, body.mini-player .corner-badge, body.mini-player #raid-overlay, body.mini-player .pp-card, body.mini-player .pp-chip, body.mini-player #toasts { display: none !important; }
+body.mini-player #player-stage { -webkit-app-region: drag; }
+.mini-restore { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 5; display: none; -webkit-app-region: no-drag; padding: 0.3rem 0.6rem; border-radius: 0.5rem; border: 0; background: var(--badge-bg); color: var(--badge-fg); font-weight: 800; cursor: pointer; }
+body.mini-player #player-stage:hover .mini-restore { display: block; }
 .play-prompt { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; }
 #player-status {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
