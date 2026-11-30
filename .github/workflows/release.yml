@@ -39,7 +39,9 @@ jobs:
 
   desktop-other:
     name: ${{ matrix.name }}
+    timeout-minutes: 60
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { name: Windows (unsigned), os: windows-latest, dist: 'dist:win' }
@@ -109,6 +111,9 @@ jobs:
     name: GitHub release
     runs-on: ubuntu-latest
     needs: [appimage, android, desktop-other]
+    # macOS runners aren't always available to this org (jobs got cancelled waiting for one), so Windows and macOS are
+    # best effort: the release goes out with whatever they built, as long as the AppImage and the APK are there.
+    if: ${{ always() && needs.appimage.result == 'success' && needs.android.result == 'success' }}
     permissions:
       contents: write
     steps:
