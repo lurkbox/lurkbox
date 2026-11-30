@@ -87,7 +87,7 @@ function allowedUrl(url, serverUrl) {
  * `version` with an AppImage (`appImage` bytes, behind a redirect to the asset host as on GitHub), an APK and
  * SHA256SUMS.txt. Answers like the real hop: one request, redirects returned with their Location.
  */
-function demoUpdateHop({ version, appImage }) {
+function demoUpdateHop({ version, appImage, privateKey }) {
   const crypto = require('crypto');
   const updates = require('@lurkbox/core/src/shared/updates.js');
   const tag = `v${version}`;
@@ -95,6 +95,7 @@ function demoUpdateHop({ version, appImage }) {
   const files = { [`Lurkbox-${version}-x86_64.AppImage`]: appImage, [`Lurkbox-${version}-android.apk`]: Buffer.from('demo apk') };
   const sums = Object.entries(files).map(([n, b]) => `${crypto.createHash('sha256').update(b).digest('hex')}  ${n}`).join('\n') + '\n';
   files['SHA256SUMS.txt'] = Buffer.from(sums);
+  if (privateKey) files['SHA256SUMS.txt.sig'] = Buffer.from(crypto.sign(null, files['SHA256SUMS.txt'], privateKey).toString('base64'));
   const release = {
     tag_name: tag, name: `Lurkbox ${tag}`, html_url: `https://github.com/lurkbox/lurkbox/releases/tag/${tag}`, draft: false, prerelease: false,
     published_at: '2026-11-20T12:00:00Z',
@@ -127,8 +128,11 @@ function createDemoUpdater({ dir, version, getSettings, send, log }) {
   const latest = newer ? `${v[1]}.${Number(v[2]) + 1}.0` : version;
   const target = dir ? path.join(dir, 'Lurkbox-demo.AppImage') : null;
   if (target && !fs.existsSync(target)) fs.writeFileSync(target, 'the running demo AppImage', { mode: 0o755 });
+  // The demo release is signed with a key made for this run (the real key never leaves the release workflow).
+  const keys = require('crypto').generateKeyPairSync('ed25519');
   return createUpdater({
-    hop: demoUpdateHop({ version: latest, appImage: Buffer.from(`#!/bin/sh\n# Lurkbox ${latest} (demo)\n`) }),
+    hop: demoUpdateHop({ version: latest, appImage: Buffer.from(`#!/bin/sh\n# Lurkbox ${latest} (demo)\n`), privateKey: keys.privateKey }),
+    publicKey: keys.publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
     current: version,
     cacheFile: dir ? path.join(dir, 'update-check.json') : path.join(os.tmpdir(), `lurkbox-demo-update-${process.pid}.json`),
     getSettings, onState: (st) => send('update:state', st), log,

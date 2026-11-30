@@ -38,7 +38,8 @@ const { logGpu, watchDecoders } = require('./gpu-diag');
 const { setupChatExtensions } = require('./chat-extensions');
 const { WEB_ROOT, ASSETS_DIR, HLS_JS } = require('./paths');
 const { createAppLog } = require('./app-log');
-const { createUpdater } = require('./updater');
+const { createUpdater, rollbackCheck, markHealthy } = require('./updater');
+let healthyAfterLoad = null; // set while a just-installed update hasn't proven itself yet
 const { twitchChatZoom, chatFrameZoom, zoomFrameSource } = require('@lurkbox/core/src/shared/tv-zoom.js');
 let chatExt = null; // experimental 7TV/BTTV/FFZ extensions in Twitch's chat frame (Settings → Chat)
 
@@ -323,6 +324,11 @@ async function createWindow() {
   }
 
   await win.loadURL(server.url);
+  if (healthyAfterLoad) {
+    // Healthy: the UI loaded and the renderer stayed up for 30 s.
+    const t = setTimeout(() => { const f = healthyAfterLoad; healthyAfterLoad = null; if (f) f(); }, 30000);
+    wc.once('render-process-gone', () => clearTimeout(t));
+  }
 
   if (SCREENSHOT) {
     setTimeout(async () => {
@@ -830,6 +836,14 @@ app.whenReady().then(async () => {
   if (scopeKeeper) scopeKeeper.start();
   if (droppedImModules.length) appLog(`[input] dropped Steam IM module env (${droppedImModules.join(', ')}) to avoid doubled on-screen keyboard input`);
   const dir = app.getPath('userData');
+  // A new version that keeps failing to start goes back to the previous AppImage (updater.js).
+  const rb = rollbackCheck({ dir, current: app.getVersion(), log: appLog });
+  if (rb.rolledBack) {
+    app.relaunch({ execPath: rb.target, args: process.argv.slice(1) });
+    app.exit(0);
+    return;
+  }
+  if (rb.pending) healthyAfterLoad = () => markHealthy({ dir, log: appLog });
   settings = new JsonFile(path.join(dir, 'settings.json'), DEFAULT_SETTINGS);
   tokens = new JsonFile(path.join(dir, 'tokens.json'), {});
   playerJar = new CookieJar({ cookies: session.defaultSession.cookies, safeStorage, dir: path.join(dir, 'player-cookies') });

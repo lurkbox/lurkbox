@@ -83,6 +83,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packages/core/src/shared/updates.js
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: assets
@@ -90,6 +95,25 @@ jobs:
       - name: Checksums
         working-directory: assets
         run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # The updater installs a download only if SHA256SUMS.txt verifies against the public key built into the app.
+      - name: Sign the checksums (Ed25519)
+        working-directory: assets
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          test -n "$UPDATE_SIGNING_KEY" || { echo "UPDATE_SIGNING_KEY secret missing"; exit 1; }
+          umask 077
+          KEY="$RUNNER_TEMP/update-signing.pem"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$KEY"
+          openssl pkeyutl -sign -inkey "$KEY" -rawin -in SHA256SUMS.txt | base64 -w0 > SHA256SUMS.txt.sig
+          openssl pkey -in "$KEY" -pubout -outform DER | base64 -w0 > "$RUNNER_TEMP/pub.b64"
+          rm -f "$KEY"
+          grep -qF "$(cat "$RUNNER_TEMP/pub.b64")" "$GITHUB_WORKSPACE/packages/core/src/shared/updates.js" || { echo "the signing key does not match UPDATE_PUBLIC_KEY"; exit 1; }
+          node -e '
+            const c = require("crypto"), fs = require("fs");
+            const key = c.createPublicKey({ key: Buffer.from(fs.readFileSync(process.argv[1], "utf8"), "base64"), format: "der", type: "spki" });
+            if (!c.verify(null, fs.readFileSync("SHA256SUMS.txt"), key, Buffer.from(fs.readFileSync("SHA256SUMS.txt.sig", "utf8"), "base64"))) process.exit(1);
+            console.log("signature ok");' "$RUNNER_TEMP/pub.b64"
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
