@@ -46,6 +46,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   strongFocus: false, // Accessibility: a thicker focus ring with a dark edge, in every theme
   reduceMotion: false, // Accessibility: no focus zoom, smooth scrolling, animations or scrolling titles
   navSoundVolume: 30,
+  language: 'auto', // 'auto' (the system's language if Lurkbox has it) or a code from js/i18n.js LANGUAGES
   profilePicker: 'remember', // 'remember' last account | 'ask' at startup
   playerEngine: 'direct', // 'direct' (hls.js) | 'embed' (official Twitch player)
   hwDecode: true,
@@ -91,6 +92,7 @@ export function sanitizeSettings(patch) {
     if (k in patch) out[k] = !!patch[k];
   }
   if ('screenMargin' in patch) out.screenMargin = [0, 2.5, 5].includes(Number(patch.screenMargin)) && patch.screenMargin !== 'auto' ? Number(patch.screenMargin) : 0;
+  if ('language' in patch) out.language = /^(auto|[a-z]{2}(-[A-Z]{2})?)$/.test(String(patch.language)) ? String(patch.language) : 'auto';
   if ('uiScale' in patch) { const n = Math.round(Number(patch.uiScale)); out.uiScale = Number.isFinite(n) ? Math.min(150, Math.max(90, n)) : 100; }
   if ('layoutMode' in patch) out.layoutMode = validLayoutMode(patch.layoutMode);
   if ('playerEngine' in patch) out.playerEngine = patch.playerEngine === 'embed' ? 'embed' : 'direct';

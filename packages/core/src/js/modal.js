@@ -1,5 +1,6 @@
 // Modal stack. The top modal owns all input until it closes.
 import { el, button } from './ui.js';
+import { t } from './i18n.js';
 import { moveFocus, focusFirst, focusEl } from './focus.js';
 import { stableKey, findOpener } from './focus-keep.js';
 import { DIRECTIONS } from './input-core.js';
@@ -93,7 +94,7 @@ export function pickFromList({ title, items, current, onPick, onPreview, onCance
   return m;
 }
 
-export function confirmDialog({ title, message, yes = 'Yes', no = 'Cancel', onYes, onNo }) {
+export function confirmDialog({ title, message, yes = t('Yes'), no = t('Cancel'), onYes, onNo }) {
   const content = el('div', { class: 'confirm' },
     el('p', {}, message),
     el('div', { class: 'row' },

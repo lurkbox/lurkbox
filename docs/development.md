@@ -36,6 +36,12 @@ npm start -- --windowed   # or: --channel=<login>, --vod=<id>
 - Electron, Linux, Steam or file-system code: `apps/desktop/src/main/`.
 - Tests sit next to the code they test: `packages/core/test/` (imports `../src/...`) and `apps/desktop/test/unit/` (imports `../../src/main/...`, and core modules as `@lurkbox/core/src/...`). Desktop tests that exercise core and main code together stay in the desktop tests, because core may not depend on desktop.
 
+## Translations
+
+Visible text in the renderer goes through `t()` from `packages/core/src/js/i18n.js`, written in English: `t('Sign out')`, or with values `t('Sign out {login}?', { login })`. The English text is the key. Each language is `packages/core/src/i18n/<code>.js` (an object of English → translation) and an entry in `LANGUAGES`; Settings → Appearance → Language picks one (Auto follows the system). `packages/core/test/i18n.test.mjs` finds every `t('…')` in files that import `i18n.js` and fails if a language misses a key, keeps one no code uses, or drops a `{placeholder}`. So pass `t()` a single-quoted literal, never a variable or a template string.
+
+Translated so far: the rail, dialogs' default buttons and the Settings screen (not Settings → Chat yet), in Spanish. To move another screen over, wrap its strings in `t()`, run the test, and add the missing keys to every language.
+
 ## Tests
 
 ```sh
