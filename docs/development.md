@@ -46,7 +46,7 @@ Translated so far: the rail, dialogs' default buttons and the Settings screen (n
 
 ```sh
 npm test               # unit tests of every workspace (node --test, no network)
-npm run test:smoke     # Electron launches and shows the welcome screen (xvfb-run -a npm run test:smoke headless)
+npm run test:smoke     # Electron launches and shows the welcome screen (xvfb-run -a npm run test:smoke headless; the test scripts unset WAYLAND_DISPLAY so the windows go to xvfb, not your Wayland desktop)
 npm run test:play      # embed engine plays a live channel (network; LURKBOX_TEST_CHANNEL, default lofigirl)
 npm run test:direct    # direct engine plays a live channel
 npm run test:vod       # direct engine plays a VOD (LURKBOX_TEST_VOD or LURKBOX_TEST_VOD_CHANNELS)

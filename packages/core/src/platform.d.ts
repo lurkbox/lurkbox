@@ -208,6 +208,8 @@ export interface LurkboxPlatform {
   quit(): Promise<void>;
   /** Optional. Toggle fullscreen (F11, player menu). Desktop: BrowserWindow fullscreen, never exclusive. */
   toggleFullscreen?(): Promise<void>;
+  /** Optional, Desktop. Save a video frame (PNG data URL, ≤ 25 MB) as Pictures/Lurkbox/Lurkbox-<who>-<time>.png. */
+  saveScreenshot?(pngDataUrl: string, who: string): Promise<{ ok: boolean; path?: string }>;
   /** Optional, Desktop. Set the window/taskbar icon to the theme-coloured mascot (PNG data URL, ≤ 2 MB). Resolves true when applied. */
   setWindowIcon?(pngDataUrl: string): Promise<boolean>;
   /** Window focus changes (true = focused). Drives "video only while unfocused" and the background quality cap. */
