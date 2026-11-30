@@ -1,6 +1,7 @@
 // Scrolls text that doesn't fit (stream titles, names, game names) on the focused card, like TV apps do.
 // It uses an animated text-indent, so no extra DOM is needed. The lines inside the focused element are measured on
 // focus, and again after a grid refresh rewrites them.
+import { motionReduced } from './state.js';
 const LINES = '.card-title, .card-sub, .card-meta, .marquee-line';
 const SPEED_PX_PER_S = 60;
 
@@ -55,6 +56,7 @@ export function refreshMarquee() {
   const f = document.activeElement;
   if (!f || f === document.body) return;
   stop(document);
+  if (motionReduced()) return; // titles wrap instead (app.css, .a11y-reduce-motion)
   for (const line of f.querySelectorAll(LINES)) if (!pinned.has(line)) start(line);
 }
 

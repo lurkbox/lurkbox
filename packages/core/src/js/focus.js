@@ -1,5 +1,6 @@
 // Spatial focus navigation over elements with the .focusable class.
 import { UP, DOWN, LEFT, RIGHT } from './input-core.js';
+import { motionReduced } from './state.js';
 
 function isVisible(node) {
   if (node.disabled || node.closest('[hidden], [inert]')) return false;
@@ -65,7 +66,7 @@ function scrollRowToFocus(node, instant) {
   const r = node.getBoundingClientRect();
   const left = computeScrollLeft({ scrollLeft: row.scrollLeft, viewWidth: row.clientWidth, itemLeft: r.left - cr.left, itemRight: r.right - cr.left, margin: remPx() * 1.5 });
   if (left === null) return;
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = motionReduced();
   row.scrollTo({ left, behavior: instant || reduce ? 'instant' : 'smooth' });
 }
 
@@ -102,7 +103,7 @@ export function scrollToFocus(node, instant = false) {
     headTop,
   });
   if (target === null) return;
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = motionReduced();
   sc.scrollTo({ top: target, behavior: instant || reduce ? 'instant' : 'smooth' });
 }
 

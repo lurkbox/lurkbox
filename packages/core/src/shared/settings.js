@@ -43,6 +43,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   pipOnLeave: true, // Android phones/tablets (AppInfo.pip): leaving the app while a video plays opens picture-in-picture
   confirmExit: true,
   navSounds: true,
+  strongFocus: false, // Accessibility: a thicker focus ring with a dark edge, in every theme
+  reduceMotion: false, // Accessibility: no focus zoom, smooth scrolling, animations or scrolling titles
   navSoundVolume: 30,
   profilePicker: 'remember', // 'remember' last account | 'ask' at startup
   playerEngine: 'direct', // 'direct' (hls.js) | 'embed' (official Twitch player)
@@ -85,7 +87,7 @@ export function sanitizeSettings(patch) {
   if ('clientId' in patch) out.clientId = String(patch.clientId || '').trim().replace(/[^A-Za-z0-9]/g, '');
   if ('updateNotified' in patch) out.updateNotified = /^\d{1,6}\.\d{1,6}\.\d{1,6}(-[0-9A-Za-z.-]{1,64})?$/.test(String(patch.updateNotified || '')) ? String(patch.updateNotified) : '';
   if ('defaultQuality' in patch) out.defaultQuality = String(patch.defaultQuality || 'auto');
-  for (const k of ['chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'pipOnLeave', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'checkUpdates', 'showPredictions']) {
+  for (const k of ['chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'pipOnLeave', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'checkUpdates', 'showPredictions', 'strongFocus', 'reduceMotion']) {
     if (k in patch) out[k] = !!patch[k];
   }
   if ('screenMargin' in patch) out.screenMargin = [0, 2.5, 5].includes(Number(patch.screenMargin)) && patch.screenMargin !== 'auto' ? Number(patch.screenMargin) : 0;
