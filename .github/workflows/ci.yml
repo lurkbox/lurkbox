@@ -49,6 +49,10 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm rebuild electron
+      # Demo mode renders its video with ffmpeg; without it the player falls back to the Twitch embed, which can't load
+      # offline. Installed explicitly: the runner image doesn't always ship it.
+      - name: ffmpeg for the demo video
+        run: command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
       - name: Run the app once under a virtual display
         # GitHub's Ubuntu runners block Chromium's SUID sandbox helper and user namespaces for unprivileged users.
         # The sandbox is only switched off here, for this CI smoke test; the app itself keeps it.
