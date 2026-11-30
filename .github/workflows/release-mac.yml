@@ -1,0 +1,99 @@
+# Adds the macOS builds to a release that went out without them (the release treats macOS as best effort because hosted
+# macOS runners are sometimes unavailable). Rebuilds the dmgs from the tag, then re-creates and re-signs SHA256SUMS.txt
+# over every asset so the checksums still cover the whole release.
+name: Release macOS backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v0.3.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-refs/tags/${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: macOS (unsigned)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild electron
+      - run: npm run dist:mac -w apps/desktop -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: dist/*.dmg
+          retention-days: 3
+
+  publish:
+    name: Add to the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ inputs.tag }}
+          sparse-checkout: packages/core/src/shared/updates.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac
+          path: assets
+      - name: Download the existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets --skip-existing
+          cd assets
+          # the old sums must still match the files they list, or something changed under us
+          sha256sum -c SHA256SUMS.txt
+          rm SHA256SUMS.txt SHA256SUMS.txt.sig
+          sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Sign the checksums (Ed25519)
+        working-directory: assets
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          test -n "$UPDATE_SIGNING_KEY" || { echo "UPDATE_SIGNING_KEY secret missing"; exit 1; }
+          umask 077
+          KEY="$RUNNER_TEMP/update-signing.pem"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$KEY"
+          openssl pkeyutl -sign -inkey "$KEY" -rawin -in SHA256SUMS.txt | base64 -w0 > SHA256SUMS.txt.sig
+          openssl pkey -in "$KEY" -pubout -outform DER | base64 -w0 > "$RUNNER_TEMP/pub.b64"
+          rm -f "$KEY"
+          grep -qF "$(cat "$RUNNER_TEMP/pub.b64")" "$GITHUB_WORKSPACE/packages/core/src/shared/updates.js" || { echo "the signing key does not match UPDATE_PUBLIC_KEY"; exit 1; }
+          node -e '
+            const c = require("crypto"), fs = require("fs");
+            const key = c.createPublicKey({ key: Buffer.from(fs.readFileSync(process.argv[1], "utf8"), "base64"), format: "der", type: "spki" });
+            if (!c.verify(null, fs.readFileSync("SHA256SUMS.txt"), key, Buffer.from(fs.readFileSync("SHA256SUMS.txt.sig", "utf8"), "base64"))) process.exit(1);
+            console.log("signature ok");' "$RUNNER_TEMP/pub.b64"
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        # The AppImage's line in the sums doesn't change; an updater that checks between the two uploads sees a bad
+        # signature, refuses that one time and tries again at its next check.
+        run: |
+          gh release upload "$TAG" assets/*.dmg --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" assets/SHA256SUMS.txt assets/SHA256SUMS.txt.sig --repo "$GITHUB_REPOSITORY" --clobber

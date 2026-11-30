@@ -31,4 +31,6 @@ Check a download against `SHA256SUMS.txt` (whose Ed25519 signature `SHA256SUMS.t
 
 `npm run dist:win -w apps/desktop` on Windows, `npm run dist:mac -w apps/desktop` on macOS (electron-builder only builds
 these on their own systems). CI builds both for every pull request ("Windows build", "macOS build") and the release
-workflow attaches them.
+workflow attaches them. Both dmgs are built on an Intel macOS runner; GitHub's Apple Silicon runners often have no
+capacity. If a release still goes out without the macOS build, run the **Release macOS backfill** workflow with the
+tag: it adds the dmgs and re-signs `SHA256SUMS.txt`.
