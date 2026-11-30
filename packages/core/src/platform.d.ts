@@ -54,6 +54,8 @@ export interface AppInfo {
   /** Optional. The host can show the player in a picture-in-picture window when the user leaves the app (Android phones
    *  and tablets, never a TV): Settings shows "Picture-in-picture when leaving the app" (pipOnLeave). */
   pip?: boolean;
+  /** Optional, Desktop outside Game Mode. The window can turn into a small always-on-top video (setMiniPlayer). */
+  miniPlayer?: boolean;
   /** Optional. Set only in demo mode (desktop: LURKBOX_DEMO=1, for screenshots): the page installs ./js/demo/install.js,
    *  which fakes the clock, chat and emote APIs. mediaBase prefixes the demo's pictures; now is the pinned clock (ms);
    *  touch (LURKBOX_DEMO_TOUCH=1) treats the pointer as a touchscreen, for the touch layout screenshots;
@@ -208,6 +210,8 @@ export interface LurkboxPlatform {
   quit(): Promise<void>;
   /** Optional. Toggle fullscreen (F11, player menu). Desktop: BrowserWindow fullscreen, never exclusive. */
   toggleFullscreen?(): Promise<void>;
+  /** Optional, Desktop (AppInfo.miniPlayer). Shrink the window to a small always-on-top 16:9 video, or put it back. Resolves whether it is mini now. */
+  setMiniPlayer?(on: boolean): Promise<boolean>;
   /** Optional, Desktop. Save a video frame (PNG data URL, ≤ 25 MB) as Pictures/Lurkbox/Lurkbox-<who>-<time>.png. */
   saveScreenshot?(pngDataUrl: string, who: string): Promise<{ ok: boolean; path?: string }>;
   /** Optional, Desktop. Set the window/taskbar icon to the theme-coloured mascot (PNG data URL, ≤ 2 MB). Resolves true when applied. */

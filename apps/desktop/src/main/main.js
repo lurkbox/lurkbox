@@ -363,6 +363,43 @@ const appIpc = {
   },
 };
 
+// Mini player (Desktop Mode, normal desktops): the window shrinks to a small 16:9 video in the bottom-right corner,
+// always on top; turning it off puts the size, maximised and fullscreen state back. Never under Gamescope.
+let miniRestore = null;
+async function setMiniPlayer(on) {
+  if (!win || win.isDestroyed() || underGamescope) return false;
+  if (on && !miniRestore) {
+    miniRestore = { bounds: win.getNormalBounds(), fullscreen: win.isFullScreen(), maximized: win.isMaximized() };
+    if (miniRestore.fullscreen) {
+      await new Promise((resolve) => { win.once('leave-full-screen', resolve); win.setFullScreen(false); setTimeout(resolve, 1500); });
+    }
+    if (win.isMaximized()) win.unmaximize();
+    const { screen } = require('electron');
+    const wa = screen.getDisplayMatching(win.getBounds()).workArea;
+    const width = Math.round(Math.min(480, wa.width / 3));
+    const height = Math.round((width * 9) / 16);
+    win.setMinimumSize(240, 135);
+    win.setAspectRatio(16 / 9);
+    win.setBounds({ x: wa.x + wa.width - width - 24, y: wa.y + wa.height - height - 24, width, height });
+    win.setAlwaysOnTop(true, 'floating');
+    appLog(`[window] mini player on (${width}x${height})`);
+    return true;
+  }
+  if (!on && miniRestore) {
+    const r = miniRestore;
+    miniRestore = null;
+    win.setAlwaysOnTop(false);
+    win.setAspectRatio(0);
+    win.setMinimumSize(0, 0);
+    win.setBounds(r.bounds);
+    if (r.maximized) win.maximize();
+    if (r.fullscreen) win.setFullScreen(true);
+    appLog('[window] mini player off');
+    return false;
+  }
+  return !!miniRestore;
+}
+
 function registerIpc() {
   appIpc.handle('app:info', () => ({
     windowed: WINDOWED,
@@ -371,8 +408,10 @@ function registerIpc() {
     startVod: START_VOD,
     version: app.getVersion(),
     defaults: DEFAULT_SETTINGS,
+    miniPlayer: !underGamescope, // Game Mode shows one app at a time, full screen
   }));
   appIpc.handle('app:quit', () => app.quit());
+  appIpc.handle('window:mini', (_e, on) => setMiniPlayer(!!on));
   appIpc.handle('window:setIcon', (_e, dataUrl) => {
     if (!win || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 2_000_000) return false;
     const img = nativeImage.createFromDataURL(dataUrl);

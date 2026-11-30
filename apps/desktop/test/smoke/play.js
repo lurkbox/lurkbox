@@ -72,8 +72,21 @@ app.on('browser-window-created', (_e, win) => {
     await sleep(5000);
     const s2 = await js('({ paused: __lurkbox.player.embed.isPaused(), t: __lurkbox.player.embed.getCurrentTime() })');
     if (s2.paused || s2.t - t1 < 3) return finish(1, `resume after a user pause failed (paused=${s2.paused}, advanced ${(s2.t - t1).toFixed(1)} s)`);
+    // Mini player (outside Game Mode): a small always-on-top window that keeps playing; any button restores it.
+    const before = win.getBounds();
+    await js('__lurkbox.player.setMini(true)');
+    await sleep(1500);
+    const mb = win.getBounds();
+    const tm = await js('__lurkbox.player.embed.getCurrentTime()');
+    await sleep(3000);
+    const sm = await js('({ paused: __lurkbox.player.embed.isPaused(), t: __lurkbox.player.embed.getCurrentTime(), mini: document.body.classList.contains("mini-player") })');
+    if (!sm.mini || mb.width > 480 || !win.isAlwaysOnTop() || sm.paused || sm.t - tm < 2) return finish(1, `mini player: ${JSON.stringify({ mb, top: win.isAlwaysOnTop(), ...sm })}`);
+    await js("__lurkbox.dispatch('B', 'pad')");
+    await sleep(1500);
+    const rb = win.getBounds();
+    if (win.isAlwaysOnTop() || rb.width !== before.width || (await js('document.body.classList.contains("mini-player")'))) return finish(1, `mini player did not restore: ${JSON.stringify({ before, rb })}`);
     const gate = /clicked .*(gate|mature|content-classification)/.test(fs.existsSync(path.join(userData, 'lurkbox.log')) ? fs.readFileSync(path.join(userData, 'lurkbox.log'), 'utf8') : '');
-    finish(0, `PLAYING after ${ms} ms; content gate ${gate ? 'appeared and was dismissed' : 'did not appear'}; ${playedUnderOverlay ? 'kept playing 10 s under the translucent overlay' : 'PAUSED under the overlay, resumed when it closed'} (margin ${process.env.LURKBOX_TEST_MARGIN ?? 2.5}%, scale ${process.env.LURKBOX_TEST_SCALE ?? 110}%); pause/resume works`);
+    finish(0, `PLAYING after ${ms} ms; content gate ${gate ? 'appeared and was dismissed' : 'did not appear'}; ${playedUnderOverlay ? 'kept playing 10 s under the translucent overlay' : 'PAUSED under the overlay, resumed when it closed'} (margin ${process.env.LURKBOX_TEST_MARGIN ?? 2.5}%, scale ${process.env.LURKBOX_TEST_SCALE ?? 110}%); pause/resume works; mini player ${mb.width}x${mb.height} kept playing and B restored ${rb.width}x${rb.height}`);
   });
 });
 
