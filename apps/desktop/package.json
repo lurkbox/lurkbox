@@ -11,6 +11,8 @@
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
     "dist": "electron-builder --config electron-builder.config.js --linux AppImage --x64",
+    "dist:win": "electron-builder --config electron-builder.config.js --win",
+    "dist:mac": "electron-builder --config electron-builder.config.js --mac",
     "test": "node --test \"test/unit/**/*.test.mjs\"",
     "test:smoke": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/smoke.js",
     "test:play": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/play.js",
