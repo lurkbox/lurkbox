@@ -38,6 +38,7 @@ import { MultiView, pickLiveChannels, tileChannel } from './multiview.js';
 import { resumableSet } from '../shared/multiview.js';
 import { bindTouchSwipe, bindPullToRefresh } from './touch.js';
 import { tabStepForSwipe } from '../shared/gestures.js';
+import { t, setLanguage, resolveLanguage, currentLanguage } from './i18n.js';
 
 const TOP = {
   following: followingView,
@@ -115,7 +116,7 @@ function markRail() {
     if (b.dataset.view !== 'account') b.setAttribute('aria-current', b.dataset.view === currentTop ? 'page' : 'false');
   }
   const t = appbar.querySelector('.appbar-title');
-  if (t) t.textContent = LABELS[currentTop] || 'Lurkbox';
+  if (t) t.textContent = labels()[currentTop] || 'Lurkbox';
 }
 
 const pollers = new Set();
@@ -474,7 +475,7 @@ const ICONS = {
   // Gear (Feather "settings" icon, MIT licence).
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 };
-const LABELS = { following: 'Following', browse: 'Browse', categories: 'Categories', search: 'Search', whispers: 'Whispers', drops: 'Drops', settings: 'Settings' };
+const labels = () => ({ following: t('Following'), browse: t('Browse'), categories: t('Categories'), search: t('Search'), whispers: t('Whispers'), drops: t('Drops'), settings: t('Settings') });
 
 function buildRail() {
   rail.replaceChildren(
@@ -487,11 +488,11 @@ function buildRail() {
       onclick: () => nav.goTop(id),
     },
     el('span', { class: 'rail-icon', html: `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>` }),
-    el('span', { class: 'rail-label' }, LABELS[id])))),
+    el('span', { class: 'rail-label' }, labels()[id])))),
     el('div', { class: 'rail-user' }));
   appbar.replaceChildren(
     mascotEl('brand-mark'),
-    el('h1', { class: 'appbar-title' }, LABELS[currentTop] || 'Lurkbox'),
+    el('h1', { class: 'appbar-title' }, labels()[currentTop] || 'Lurkbox'),
     el('button', { class: 'appbar-account focusable', type: 'button', 'aria-label': 'Account', onclick: () => accountMenu(nav) }));
   updateRailUser();
 }
@@ -563,6 +564,7 @@ async function start() {
   await initState();
   // Demo mode (README screenshots; desktop LURKBOX_DEMO=1): fake clock, chat and emote APIs, no network. See demo/.
   if (state.info.demo) (await import('./demo/install.js')).installDemo(window, state.info.demo);
+  setLanguage(resolveLanguage(state.settings.language));
   applyTheme(state.settings.theme);
   applyDisplay();
   installLayout(); // TV, tablet or phone (Settings → Layout; Auto is TV on the desktop)
@@ -625,6 +627,7 @@ async function start() {
     if (input) input.allowUnfocused = !!state.settings.inputWhenUnfocused;
     applyDisplay();
     applyLayout();
+    if (resolveLanguage(state.settings.language) !== currentLanguage()) { setLanguage(resolveLanguage(state.settings.language)); buildRail(); }
     updateRailUser();
     if (what === 'account') {
       player.watcher.kick(); // move the raid subscription to the new account
