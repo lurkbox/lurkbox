@@ -157,6 +157,22 @@ img { display: block; }
 }
 .card.focusable:focus, .card.focusable.is-focused { transform: scale(var(--focus-scale)); }
 
+/* ---------- accessibility (Settings → Appearance) ---------- */
+/* Stronger focus: a ring twice as thick, with a band of the page colour outside it so it stands out on any picture. */
+:root.a11y-strong-focus { --ring-w: 0.5rem; --focus-scale: 1.08; }
+:root.a11y-strong-focus .focusable:focus, :root.a11y-strong-focus .focusable.is-focused {
+  outline-offset: 0.3rem;
+  box-shadow: inset 0 0 0 var(--inner-w) var(--inner-ring), 0 0 0 0.3rem var(--bg), 0 0 0 1.1rem var(--ring), 0 0.6rem 2rem var(--shadow);
+}
+/* Reduce motion: nothing zooms, slides or animates, and long titles of the focused item wrap instead of scrolling. */
+:root.a11y-reduce-motion { --focus-scale: 1; scroll-behavior: auto; }
+:root.a11y-reduce-motion *, :root.a11y-reduce-motion *::before, :root.a11y-reduce-motion *::after {
+  transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important;
+}
+:root.a11y-reduce-motion .focusable:is(:focus, .is-focused) :is(.card-title, .card-sub, .card-meta, .marquee-line) {
+  white-space: normal; overflow: visible; text-overflow: clip;
+}
+
 /* ---------- shell ---------- */
 #app { display: flex; height: 100%; }
 #rail {

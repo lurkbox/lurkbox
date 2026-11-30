@@ -111,3 +111,16 @@ test('mascot renders with every theme and references only defined variables', as
   assert.equal(blocks.oled['--icon-halo'], '0', 'OLED has no halo');
   assert.equal(blocks['high-contrast']['--icon-stroke'], '#ffffff', 'High Contrast screen outline');
 });
+
+test('accessibility: a stronger ring and reduced motion work in every theme, through tokens only', async () => {
+  assert.match(css, /:root\.a11y-strong-focus \{ --ring-w: 0\.5rem;/);
+  assert.match(css, /:root\.a11y-strong-focus \.focusable:focus[^{]*\{[^}]*var\(--bg\)[^}]*var\(--ring\)/);
+  assert.match(css, /:root\.a11y-reduce-motion \{ --focus-scale: 1;/);
+  assert.match(css, /:root\.a11y-reduce-motion \*[^{]*\{[^}]*transition-duration: 0s !important/);
+  const { sanitizeSettings, DEFAULT_SETTINGS } = await import('../src/shared/settings.js');
+  assert.equal(DEFAULT_SETTINGS.strongFocus, false);
+  assert.equal(DEFAULT_SETTINGS.reduceMotion, false);
+  const s = sanitizeSettings({ strongFocus: 1, reduceMotion: 0 });
+  assert.equal(s.strongFocus, true);
+  assert.equal(s.reduceMotion, false);
+});

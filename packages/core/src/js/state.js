@@ -143,6 +143,15 @@ export function applyDisplay() {
   const zoom = twitchChatZoom(s, window.screen && window.screen.height);
   root.setProperty('--tchat-zoom', String(zoom));
   root.setProperty('--tchat-w', `${twitchChatPanelWidth(zoom, window.innerWidth)}px`);
+  // Accessibility (Settings → Appearance).
+  document.documentElement.classList.toggle('a11y-strong-focus', s.strongFocus === true);
+  document.documentElement.classList.toggle('a11y-reduce-motion', s.reduceMotion === true);
+}
+
+/** Settings → Reduce motion, or the OS hint (which Game Mode doesn't always pass on). */
+export function motionReduced() {
+  if (typeof document !== 'undefined' && document.documentElement.classList.contains('a11y-reduce-motion')) return true;
+  return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export const SCREEN_MARGINS = [

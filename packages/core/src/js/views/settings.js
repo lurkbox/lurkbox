@@ -190,6 +190,8 @@ export function settingsView() {
           window.lurkbox.steamArtRestore ? row('Restore original Lurkbox art', restoreArtBtn, 'Puts the original library art back and turns the setting above off.') : '',
           row('Screen margin', pickRow('screenMargin', 'Screen margin', SCREEN_MARGINS), 'Space around the edges for TVs that crop the picture (overscan).'),
           row('UI scale', pickRow('uiScale', 'UI scale', UI_SCALES)),
+          row('Stronger focus ring', toggle('strongFocus'), 'A thicker ring with a dark edge around the selected item, in every theme. The High Contrast theme goes further.'),
+          row('Reduce motion', toggle('reduceMotion'), 'No zooming, sliding or animations; long titles wrap instead of scrolling.'),
           row('Layout', pickRow('layoutMode', 'Layout', LAYOUT_MODES.map((v) => ({ value: v, label: v === 'auto' ? 'Auto (default)' : LAYOUT_LABELS[v] }))), 'Auto picks the TV layout for a remote or controller, and the tablet or phone layout on a touchscreen.'),
           el('h2', { class: 'section-title settings-section' }, 'Player'),
           row('Player', pickRow('playerEngine', 'Player', [{ value: 'direct', label: 'Direct (default)' }, { value: 'embed', label: 'Twitch player' }]), 'Direct plays the stream itself; the official Twitch player is the automatic fallback.'),
