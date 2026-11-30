@@ -1485,6 +1485,8 @@ export class Player {
     const info = el('div', { class: 'po-pop-info' });
     const raid = el('div', { class: 'po-pop-note' });
     const engine = button('', () => this.switchEngine(), { class: 'po-item', dataset: { focusKey: 'pop-engine' } });
+    const sleep = button('', () => this.pickSleepTimer(), { class: 'po-item', dataset: { focusKey: 'pop-sleep' } });
+    const shot = window.lurkbox.saveScreenshot ? button([icon('camera', 'po-item-icon'), el('span', {}, 'Save a screenshot')], () => this.saveScreenshot(), { class: 'po-item', hidden: true, dataset: { focusKey: 'pop-shot' } }) : null;
     // "Resume multi-view": shown once the last set (per account) turns out to have two or more channels live.
     const resume = !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Resume multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.resumeMulti(); }, { class: 'po-item', hidden: true, dataset: { focusKey: 'pop-multi-resume' } }) : null;
     if (resume && this.nav.resumableMulti) {
@@ -1517,6 +1519,8 @@ export class Player {
       this.current && this.current.kind === 'live' && !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Add stream to multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.watchWith(this.current); }, { class: 'po-item', dataset: { focusKey: 'pop-multi' } }) : null,
       resume,
       window.lurkbox.toggleFullscreen ? button([icon('fullscreen', 'po-item-icon'), el('span', {}, 'Fullscreen')], () => window.lurkbox.toggleFullscreen(), { class: 'po-item', dataset: { focusKey: 'pop-fullscreen' } }) : null,
+      sleep,
+      shot,
     ];
     const update = () => {
       const cur = this.current;
@@ -1533,9 +1537,65 @@ export class Player {
       raid.hidden = cur.kind !== 'live';
       const direct = !!(this.embed && this.embed.isDirect);
       engine.replaceChildren(icon('engine', 'po-item-icon'), el('span', {}, direct ? 'Use the Twitch player' : this.embedOnly ? 'Try the Lurkbox player again' : 'Use the Lurkbox player'));
+      const left = this.sleepLeftMin();
+      sleep.replaceChildren(icon('sleep', 'po-item-icon'), el('span', {}, left != null ? `Sleep timer: ${left} min left` : 'Sleep timer'));
+      if (shot) shot.hidden = !direct; // the Twitch player's video is in its own frame
     };
     update();
     return { title: 'More', body: el('div', { class: 'po-pop-body po-list' }, info, raid, extra, ...items.filter(Boolean)), initial: () => extra.querySelector('.focusable') || items[0], update };
+  }
+
+  /** Minutes left on the sleep timer (rounded up), or null when it's off. */
+  sleepLeftMin() {
+    return this.sleepAt ? Math.max(1, Math.ceil((this.sleepAt - Date.now()) / 60000)) : null;
+  }
+
+  /** More → Sleep timer: after the chosen time, playback stops and Lurkbox goes back to the home screen. */
+  pickSleepTimer() {
+    const mins = [15, 30, 45, 60, 90, 120];
+    pickFromList({
+      title: 'Sleep timer',
+      items: [{ value: 0, label: 'Off' }, ...mins.map((m) => ({ value: m, label: m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}` }))],
+      current: 0,
+      onPick: (m) => this.setSleepTimer(Number(m) || 0),
+    });
+  }
+
+  setSleepTimer(minutes) {
+    clearTimeout(this.sleepTimer);
+    this.sleepTimer = null;
+    this.sleepAt = minutes > 0 ? Date.now() + minutes * 60000 : null;
+    if (this.sleepAt) {
+      this.sleepTimer = setTimeout(() => {
+        this.sleepAt = null;
+        this.sleepTimer = null;
+        if (!this.active) return;
+        this.nav.closePlayer();
+        toast('Sleep timer: playback stopped');
+      }, minutes * 60000);
+      toast(`Sleep timer: playback stops in ${minutes} minutes`);
+    } else {
+      toast('Sleep timer off');
+    }
+    if (this.pop && this.pop.isOpen && this.pop.key === 'more') this.pop.update();
+  }
+
+  /** More → Save a screenshot (the Direct player): the current video frame as a PNG, saved by the host. */
+  async saveScreenshot() {
+    const v = this.embed && this.embed.isDirect && this.embed.video;
+    if (!v || !v.videoWidth || !window.lurkbox.saveScreenshot) { toast('No picture to save yet'); return; }
+    try {
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      const cur = this.current || {};
+      const who = (cur.stream && cur.stream.user_login) || (cur.video && cur.video.user_login) || (cur.clip && cur.clip.broadcaster_name) || cur.login || 'lurkbox';
+      const r = await window.lurkbox.saveScreenshot(c.toDataURL('image/png'), String(who));
+      toast(r && r.ok ? `Screenshot saved to ${r.path}` : 'Couldn\'t save the screenshot', 4000, r && r.ok ? 'ok' : 'warn');
+    } catch {
+      toast('Couldn\'t save the screenshot', 4000, 'warn');
+    }
   }
 
   /** Reloads what is playing (More → Reload). */

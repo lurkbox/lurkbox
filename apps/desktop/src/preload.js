@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('lurkbox', {
   quit: () => ipcRenderer.invoke('app:quit'),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggleFullscreen'),
   setWindowIcon: (pngDataUrl) => ipcRenderer.invoke('window:setIcon', pngDataUrl),
+  saveScreenshot: (pngDataUrl, who) => ipcRenderer.invoke('screenshot:save', pngDataUrl, who),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   onSettingsChanged: on('settings:changed'),

@@ -46,9 +46,10 @@ let chatExt = null; // experimental 7TV/BTTV/FFZ extensions in Twitch's chat fra
 const argv = process.argv.slice(1);
 const WINDOWED = argv.includes('--windowed');
 const argValue = (name) => { const a = argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : null; };
-const START_CHANNEL = (argValue('channel') || '').toLowerCase() || null;
-// Dev aid: --vod=<id> opens that past broadcast at startup.
-const START_VOD = /^\d+$/.test(argValue('vod') || '') ? argValue('vod') : null;
+// `lurkbox <channel>`, a twitch.tv link, --channel=<login> or --vod=<id> opens it at startup (cli.js).
+const LAUNCH = require('./cli').parseLaunch(argv);
+const START_CHANNEL = LAUNCH.channel;
+const START_VOD = LAUNCH.vod;
 // Dev aid: --screenshot=<file.png> [--screenshot-delay=<ms>] captures the window, then quits.
 const SCREENSHOT = argValue('screenshot');
 const SCREENSHOT_DELAY = Number(argValue('screenshot-delay')) || 5000;
@@ -380,6 +381,7 @@ function registerIpc() {
     return true;
   });
   appIpc.handle('window:toggleFullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); });
+  appIpc.handle('screenshot:save', (_e, dataUrl, who) => saveScreenshot({ dir: path.join(app.getPath('pictures'), 'Lurkbox'), dataUrl, who, log: appLog }));
 
   appIpc.handle('settings:get', () => settings.get());
   appIpc.handle('settings:set', async (_e, patch) => {
@@ -972,6 +974,7 @@ for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
 
 // Decky companion plugin (decky/): export each follow's notification bell for it, and open the channels it asks for
 // (a clicked go-live toast). See notify-export.js and open-request.js.
+const { saveScreenshot } = require('./screenshot');
 const { NotifyExporter } = require('./notify-export');
 const { OpenRequestWatcher } = require('./open-request');
 let openPending = null;
@@ -995,10 +998,16 @@ function startCompanion(dir) {
   appIpc.handle('open:ready', () => { openRendererReady = true; const r = openPending; openPending = null; return r; });
 }
 
-app.on('second-instance', () => {
+app.on('second-instance', (_e, commandLine) => {
   if (win) {
     if (win.isMinimized()) win.restore();
     win.focus();
+  }
+  // `lurkbox <channel>` while Lurkbox runs switches to that channel.
+  const target = require('./cli').parseLaunch((commandLine || []).slice(1));
+  if (target.channel) {
+    const r = { channel: target.channel, name: target.channel };
+    if (openRendererReady) send('open:channel', r); else openPending = r;
   }
 });
 
