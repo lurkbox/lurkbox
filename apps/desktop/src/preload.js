@@ -76,8 +76,9 @@ contextBridge.exposeInMainWorld('lurkbox', {
   onJoydevPad: on('joydev:pad'),
   // Android's picture-in-picture buttons; the desktop has none (a media-key hookup could use it later).
   onMediaAction: () => () => {},
-  steamArtApply: (pngs) => ipcRenderer.invoke('steam-art:apply', pngs),
-  steamArtRestore: () => ipcRenderer.invoke('steam-art:restore'),
+  // Steam library art: Linux only (it edits Steam's files under ~/.steam).
+  steamArtApply: process.platform === 'linux' ? (pngs) => ipcRenderer.invoke('steam-art:apply', pngs) : undefined,
+  steamArtRestore: process.platform === 'linux' ? () => ipcRenderer.invoke('steam-art:restore') : undefined,
   openReady: () => ipcRenderer.invoke('open:ready'),
   chatExtensionsStatus: () => ipcRenderer.invoke('chatext:status'),
   chatExtensionsUpdate: () => ipcRenderer.invoke('chatext:update'),

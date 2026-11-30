@@ -24,4 +24,23 @@ module.exports = {
     icon: '../../assets/icons',
     syncDesktopName: true,
   },
+  // Windows and macOS builds are unsigned (no paid certificates): SmartScreen and Gatekeeper warn on first start; see
+  // docs/windows-macos.md. They update by showing the release page (the in-app download is for the AppImage).
+  win: {
+    target: [{ target: 'nsis', arch: ['x64'] }, { target: 'portable', arch: ['x64'] }],
+    icon: '../../assets/icons/256x256.png',
+  },
+  nsis: {
+    oneClick: true,
+    perMachine: false, // installs for the current user, no admin rights
+    artifactName: 'Lurkbox-${version}-setup-x64.${ext}',
+  },
+  portable: { artifactName: 'Lurkbox-${version}-portable-x64.${ext}' },
+  mac: {
+    target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+    category: 'public.app-category.entertainment',
+    icon: '../../assets/icons/512x512.png',
+    identity: null, // unsigned; Electron's own ad-hoc signature still lets Apple Silicon run it
+  },
+  dmg: { artifactName: 'Lurkbox-${version}-mac-${arch}.${ext}' },
 };
