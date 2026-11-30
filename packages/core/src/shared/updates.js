@@ -13,6 +13,10 @@ export const REPO = 'lurkbox/lurkbox';
 export const RELEASES_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 export const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
 export const SUMS_NAME = 'SHA256SUMS.txt';
+/** Ed25519 signature of SHA256SUMS.txt (base64), made by the release workflow with the update-signing key. */
+export const SIG_NAME = 'SHA256SUMS.txt.sig';
+/** The update-signing public key (Ed25519, SPKI DER, base64). Downloads are installed only if SHA256SUMS.txt verifies. */
+export const UPDATE_PUBLIC_KEY = 'MCowBQYDK2VwAyEAtZm1rWAK4WgAfn95vp6KlNjiE3zNvMsY8YSr7h5FIhw=';
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
 export const MAX_REDIRECTS = 5;
 const REDIRECT = new Set([301, 302, 303, 307, 308]);
@@ -127,6 +131,11 @@ export function pickAsset(release, kind) {
 /** The release's SHA256SUMS.txt asset, or null. */
 export function sumsAsset(release) {
   return (release && release.assets.find((a) => a.name === SUMS_NAME)) || null;
+}
+
+/** The release's SHA256SUMS.txt.sig asset, or null. */
+export function sigAsset(release) {
+  return (release && release.assets.find((a) => a.name === SIG_NAME)) || null;
 }
 
 /** `sha256sum` output ("<64 hex>  <name>" per line, "*" before binary names) → Map(name → lowercase hex). */
