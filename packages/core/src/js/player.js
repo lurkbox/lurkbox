@@ -111,6 +111,7 @@ export class Player {
     this.statusEl = document.getElementById('player-status');
     this.chatPanel = document.getElementById('chat');
     this.chat = new Chat(this.chatPanel);
+    this.chat.onLatest = () => { if (this.linePick) this.setLinePick(null); }; // Jump to latest ends line picking
     // Sending (Lurkbox chat style): the composer at the bottom of the chat panel, with its emote picker and quick chat.
     this.sending = new ChatSending({
       chat: this.chat, panel: this.chatPanel, screen: this.screen,
@@ -2112,7 +2113,7 @@ export class Player {
 
   endLinePick({ toComposer = true } = {}) {
     this.setLinePick(null);
-    this.chat.holdScroll = false;
+    this.chat.jumpToLatest(); // back to the newest message, following again
     if (toComposer && this.composerReachable()) this.composer.focus({ keyboard: false });
   }
 

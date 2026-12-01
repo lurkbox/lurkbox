@@ -157,12 +157,45 @@ export async function promptChatSignIn(kind) {
   });
 }
 
+const HOVER_PAUSE_MS = 4000; // chat stays paused this long after the mouse last moved over it
+
 export class Chat {
   constructor(panel) {
     this.panel = panel;
     this.list = el('div', { class: 'chat-list' });
     this.title = el('div', { class: 'chat-title' }, 'Chat');
-    panel.replaceChildren(this.title, this.list);
+    // Follow mode: new messages keep the list at the bottom until you scroll up (or pick a line, or hover with the
+    // mouse, like twitch.tv). Then the "Jump to latest" button counts what came in since and brings you back.
+    this.following = true;
+    this.hovering = false;
+    this.unseen = 0;
+    this.onLatest = null; // the player clears its picked line
+    this.jump = el('button', { class: 'chat-jump', type: 'button', tabindex: '-1', hidden: '' });
+    this.jump.addEventListener('click', (e) => { e.stopPropagation(); this.jumpToLatest(); });
+    panel.replaceChildren(this.title, el('div', { class: 'chat-body' }, this.list, this.jump));
+    // Only a scroll *up* away from the bottom pauses: an emote that finishes loading makes a line taller, and Chromium's
+    // scroll anchoring then moves the list without anyone scrolling.
+    this.lastTop = 0;
+    this.list.addEventListener('scroll', () => this.readScroll(), { passive: true });
+    // ...and keep the bottom in view while following when those images load.
+    this.list.addEventListener('load', () => { this.readScroll(); if (!this.paused()) this.toBottom(); }, true);
+    // The mouse pauses chat only while it actually moves over the list (and for a few seconds after): a cursor left
+    // parked over chat (Game Mode hides it but it stays there) must not stop chat for good.
+    let hoverTimer = null;
+    const endHover = () => {
+      clearTimeout(hoverTimer);
+      if (!this.hovering) return;
+      this.hovering = false;
+      if (this.following && !this.holdScroll) { this.unseen = 0; this.toBottom(); }
+      this.syncJump();
+    };
+    this.list.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY)) return; // Chromium's synthetic moves after a scroll
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(endHover, HOVER_PAUSE_MS);
+      if (!this.hovering) { this.hovering = true; this.syncJump(); }
+    }, { passive: true });
+    this.list.addEventListener('pointerleave', endHover);
     attachChatTips(this.list);
     // A click or tap on a name (or A on a picked line, player.js) opens the user card: View channel, Block.
     this.onUser = null;
@@ -222,7 +255,7 @@ export class Chat {
 
   join(login) {
     login = (login || '').toLowerCase();
-    if (login === this.channel && this.ws) return;
+    if (login === this.channel && this.ws) { this.jumpToLatest(); return; }
     this.leave();
     this.channel = login;
     this.title.textContent = `Chat · ${login}`;
@@ -231,6 +264,7 @@ export class Chat {
     this.queue = [];
     this.pending.clear();
     this.setModes({ ...NO_MODES });
+    this.jumpToLatest(); // a new stream (or a raid into one) always starts at the newest message
     this.system('Connecting to chat…');
     refreshBlocks();
     this.connect();
@@ -251,6 +285,7 @@ export class Chat {
     this.queue = [];
     this.pending.clear();
     this.setModes({ ...NO_MODES });
+    this.jumpToLatest();
     refreshBlocks();
     if (roomId) this.loadRoom(String(roomId));
     return true;
@@ -268,6 +303,7 @@ export class Chat {
     this.list.replaceChildren();
     this.log.clear();
     this.queue = [];
+    this.jumpToLatest();
   }
 
   leave() {
@@ -478,8 +514,49 @@ export class Chat {
   }
 
   /** Jumps the list to the newest message (after you send). */
-  scrollToEnd() {
-    requestAnimationFrame(() => { this.list.scrollTop = this.list.scrollHeight; });
+  scrollToEnd() { this.jumpToLatest(); }
+
+  // Instant, not the page's smooth scrolling: mid-animation scroll events would read as "scrolled up".
+  toBottom() { this.list.scrollTo({ top: this.list.scrollHeight, behavior: 'instant' }); this.lastTop = this.list.scrollTop; }
+
+  /**
+   * Reads where the list is: scrolled up → paused; back at the bottom → following. Also called before every flush and
+   * image load, so a scroll that happened in the same frame isn't undone before its scroll event arrives.
+   */
+  readScroll() {
+    const top = this.list.scrollTop;
+    const up = top < this.lastTop - 2;
+    this.lastTop = top;
+    const following = this.nearBottom() ? true : up ? false : this.following;
+    if (following === this.following) return;
+    this.following = following;
+    if (following) this.unseen = 0;
+    this.syncJump();
+  }
+
+  nearBottom() { return this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight < 80; }
+
+  /** Back to the newest message, following again: the button, sending, a new channel, a seek. */
+  jumpToLatest() {
+    this.following = true;
+    this.holdScroll = false;
+    this.unseen = 0;
+    this.toBottom();
+    requestAnimationFrame(() => { if (this.following) this.toBottom(); });
+    this.syncJump();
+    if (this.onLatest) this.onLatest();
+  }
+
+  /** True while new messages should not move the list. */
+  paused() { return !this.following || this.holdScroll || this.hovering; }
+
+  syncJump() {
+    const show = this.paused() && (this.unseen > 0 || !this.following);
+    this.jump.hidden = !show;
+    if (!show) return;
+    const n = this.unseen;
+    const what = n ? `${n > 99 ? '99+' : n} new message${n === 1 ? '' : 's'}` : 'Jump to latest';
+    this.jump.textContent = this.hovering && this.following ? `Chat paused · ${what}` : `↓ ${what}`;
   }
 
   /** Your own Twitch emotes (Helix /chat/emotes/user) by name. */
@@ -570,13 +647,18 @@ export class Chat {
     if (!this.queue.length) return;
     const batch = this.queue.length > MAX_MESSAGES ? this.queue.slice(-MAX_MESSAGES) : this.queue;
     this.queue = [];
-    const atBottom = this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight < 80;
+    this.readScroll();
     const frag = document.createDocumentFragment();
+    let fresh = 0;
     for (const item of batch) {
       frag.append(item.node);
+      if (!item.node.classList.contains('system')) fresh++;
       for (const old of this.log.push(item)) old.node.remove();
     }
     this.list.append(frag);
-    if (atBottom && !this.holdScroll) this.list.scrollTop = this.list.scrollHeight; // not while a line is picked (player.js)
+    // Following: stay at the bottom (also after emotes made the list taller). Paused (scrolled up, a picked line in
+    // player.js, the mouse over the list): count them for the Jump to latest button.
+    if (!this.paused()) this.toBottom();
+    else if (fresh) { this.unseen += fresh; this.syncJump(); }
   }
 }
