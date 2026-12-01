@@ -1,0 +1,117 @@
+// Android startup check: installs an APK on the connected device or emulator (adb), launches Lurkbox and checks that
+// the app actually started: the rail and a screen are drawn, and the WebView logged no uncaught error. Catches startup
+// crashes that only happen in a real WebView, like the blank screen of v0.2.0–v0.3.0 (browser timers called as
+// methods throw "Illegal invocation" there, not in Node).
+//   node apps/android/scripts/startup-check.mjs <app.apk> [screenshot.png]
+// Needs a debug APK: the page is read through WebView DevTools, which Capacitor only enables in debuggable builds.
+import fs from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+
+const APP_ID = 'io.github.lurkbox.Lurkbox';
+const PORT = 9333;
+const [apk, shot] = process.argv.slice(2);
+if (!apk) { console.error('usage: startup-check.mjs <app.apk> [screenshot.png]'); process.exit(2); }
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const adbTry = (...args) => { const r = spawnSync('adb', args, { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; };
+// Errors that aren't Lurkbox's: Capacitor's own script injects the safe-area variables before the page has an
+// element to put them on (harmless: touch.css falls back to env(safe-area-inset-*)).
+const KNOWN = [/Error injecting safe area CSS/];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(what, fn, ms) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try { last = await fn(); if (last) return last; } catch (e) { last = e.message; }
+    await sleep(1000);
+  }
+  throw new Error(`timed out waiting for ${what}${last ? ` (last: ${JSON.stringify(last)})` : ''}`);
+}
+
+/** Evaluates an expression in the app's page over the Chrome DevTools Protocol. */
+async function evaluate(wsUrl, expression) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('DevTools socket failed')); });
+  try {
+    return await new Promise((res, rej) => {
+      ws.onmessage = (m) => {
+        const msg = JSON.parse(m.data);
+        if (msg.id !== 1) return;
+        if (msg.error) rej(new Error(msg.error.message));
+        else if (msg.result.exceptionDetails) rej(new Error(msg.result.exceptionDetails.text));
+        else res(msg.result.result.value);
+      };
+      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+    });
+  } finally { ws.close(); }
+}
+
+function uncaught() {
+  // Capacitor copies the page's console to logcat (tag Capacitor/Console); Chromium logs uncaught errors as chromium.
+  const log = adbTry('logcat', '-d', '-s', 'Capacitor/Console:*', 'chromium:*');
+  return log.split('\n')
+    .filter((l) => /Uncaught|Unhandled|startup failed|TypeError|ReferenceError|SyntaxError/.test(l))
+    .filter((l) => !KNOWN.some((re) => re.test(l)));
+}
+
+let failed = '';
+try {
+  console.log(`installing ${apk}`);
+  adb('install', '-r', '-g', apk);
+  adbTry('shell', 'am', 'force-stop', APP_ID);
+  adb('logcat', '-c');
+  adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`);
+
+  const pid = await waitFor('the app process', () => adbTry('shell', 'pidof', APP_ID), 60_000);
+  console.log(`running, pid ${pid}`);
+  const socket = await waitFor('WebView DevTools', () => {
+    const unix = adbTry('shell', 'cat', '/proc/net/unix');
+    return (unix.match(new RegExp(`@(webview_devtools_remote_${pid})\\b`)) || [])[1];
+  }, 60_000);
+  adb('forward', `tcp:${PORT}`, `localabstract:${socket}`);
+
+  const page = await waitFor('the app page', async () => {
+    const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+    return list.find((t) => t.type === 'page' && /^https:\/\/localhost\//.test(t.url));
+  }, 60_000);
+  console.log(`page ${page.url}`);
+
+  // Started: main.js ran up to buildRail() (the rail has entries) and a screen was drawn into #content.
+  const state = await waitFor('the rail and a screen', async () => {
+    const early = uncaught();
+    if (early.length) return { error: early };
+    const s = await evaluate(page.webSocketDebuggerUrl, `({
+      rail: document.querySelectorAll('#rail button, #rail [role="button"], #rail a').length,
+      content: document.querySelector('#content') ? document.querySelector('#content').childElementCount : 0,
+      modal: document.querySelector('#modal-root') ? document.querySelector('#modal-root').childElementCount : 0,
+      app: !!window.__lurkbox,
+      title: document.title,
+    })`);
+    if (s.app && s.rail > 0 && (s.content > 0 || s.modal > 0)) return s;
+    throw new Error(JSON.stringify(s)); // not yet: waitFor keeps it as the last state
+  }, 90_000);
+  if (state.error) throw new Error(`uncaught errors in the WebView:\n${state.error.join('\n')}`);
+  console.log(`started: ${JSON.stringify(state)}`);
+
+  await sleep(5000); // let anything scheduled at startup (update check, auth) run before reading the log
+  const errors = uncaught();
+  if (errors.length) throw new Error(`uncaught errors in the WebView:\n${errors.join('\n')}`);
+  if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited');
+  console.log('no uncaught errors');
+} catch (e) {
+  failed = e.message;
+} finally {
+  if (shot) {
+    try { fs.writeFileSync(shot, execFileSync('adb', ['exec-out', 'screencap', '-p'])); console.log(`screenshot: ${shot}`); } catch {}
+  }
+  adbTry('forward', '--remove', `tcp:${PORT}`);
+}
+
+if (failed) {
+  console.error(`\nFAIL: ${failed}`);
+  const errors = uncaught();
+  if (errors.length) console.error(`\nWebView errors:\n${errors.join('\n')}`);
+  process.exit(1);
+}
+console.log('\nPASS: Lurkbox started on Android');
