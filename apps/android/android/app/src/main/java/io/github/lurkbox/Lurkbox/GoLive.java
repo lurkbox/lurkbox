@@ -58,8 +58,11 @@ final class GoLive {
     /** A stream counts as new when it started at most this long before the last good check. */
     private static final long GRACE_MS = 30L * 60 * 1000;
 
-    /** Followed live channels with the bell setting (FollowerEdge fields checked against gql.twitch.tv validation, 2026-12-01). */
-    static final String QUERY = "query LurkboxGoLive { currentUser { id followedLiveUsers(first: 100) { edges { node { id login displayName profileImageURL(width: 150) self { follower { disableNotifications notificationSettings { isEnabled } } } stream { id createdAt title game { displayName } } } } } } }";
+    /**
+     * Followed live channels with the bell setting and the streamer's own go-live message (FollowerEdge and
+     * BroadcastSettings fields checked against gql.twitch.tv validation, 2026-12-01).
+     */
+    static final String QUERY = "query LurkboxGoLive { currentUser { id followedLiveUsers(first: 100) { edges { node { id login displayName profileImageURL(width: 150) broadcastSettings { liveUpNotificationInfo { liveUpNotification isDefault } } self { follower { disableNotifications notificationSettings { isEnabled } } } stream { id createdAt title game { displayName } } } } } } }";
 
     private GoLive() {}
 
@@ -136,7 +139,7 @@ final class GoLive {
 
     /** One followed channel that is live. */
     static final class Live {
-        String id, login, name, avatar, streamId, title, game;
+        String id, login, name, avatar, streamId, title, game, message;
         long startedAt;
         boolean bell;
     }
@@ -170,6 +173,7 @@ final class GoLive {
             l.game = g == null ? "" : g.optString("displayName", "");
             l.startedAt = parseTime(s.optString("createdAt", ""));
             l.bell = bell(n);
+            l.message = goLiveMessage(n);
             out.add(l);
         }
         return user.optString("id");
@@ -184,6 +188,15 @@ final class GoLive {
         if (ns != null && ns.has("isEnabled") && !ns.isNull("isEnabled")) return ns.optBoolean("isEnabled", true);
         if (f.has("disableNotifications") && !f.isNull("disableNotifications")) return !f.optBoolean("disableNotifications", false);
         return true;
+    }
+
+    /** The streamer's custom go-live message (Twitch's "Go Live Notification"), or "" when it is Twitch's default. */
+    static String goLiveMessage(JSONObject node) {
+        JSONObject bs = node.optJSONObject("broadcastSettings");
+        JSONObject info = bs == null ? null : bs.optJSONObject("liveUpNotificationInfo");
+        if (info == null || info.optBoolean("isDefault", true)) return "";
+        String m = info.optString("liveUpNotification", "").trim();
+        return m.length() > 300 ? m.substring(0, 300) : m;
     }
 
     static long parseTime(String iso) {
@@ -305,12 +318,14 @@ final class GoLive {
             .putExtra("login", l.login)
             .putExtra("name", l.name);
         PendingIntent mutePi = PendingIntent.getBroadcast(c, nid, mute, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        String text = l.title.isEmpty() ? l.game : l.title;
+        // The streamer's own go-live message when they wrote one (as Twitch's notification), then the stream title.
+        String text = !l.message.isEmpty() ? l.message : l.title.isEmpty() ? l.game : l.title;
+        String big = !l.message.isEmpty() && !l.title.isEmpty() ? l.message + "\n\n" + l.title : text;
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_live)
             .setContentTitle(l.name + " is live")
             .setContentText(text)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(big))
             .setSubText(l.game.isEmpty() ? null : l.game)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .setContentIntent(openPi)
