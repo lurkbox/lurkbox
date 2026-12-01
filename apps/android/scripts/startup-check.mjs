@@ -14,6 +14,9 @@ if (!apk) { console.error('usage: startup-check.mjs <app.apk> [screenshot.png]')
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const adbTry = (...args) => { const r = spawnSync('adb', args, { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; };
+// Errors that aren't Lurkbox's: Capacitor's own script injects the safe-area variables before the page has an
+// element to put them on (harmless: touch.css falls back to env(safe-area-inset-*)).
+const KNOWN = [/Error injecting safe area CSS/];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(what, fn, ms) {
@@ -47,7 +50,9 @@ async function evaluate(wsUrl, expression) {
 function uncaught() {
   // Capacitor copies the page's console to logcat (tag Capacitor/Console); Chromium logs uncaught errors as chromium.
   const log = adbTry('logcat', '-d', '-s', 'Capacitor/Console:*', 'chromium:*');
-  return log.split('\n').filter((l) => /Uncaught|Unhandled|startup failed|TypeError|ReferenceError|SyntaxError/.test(l));
+  return log.split('\n')
+    .filter((l) => /Uncaught|Unhandled|startup failed|TypeError|ReferenceError|SyntaxError/.test(l))
+    .filter((l) => !KNOWN.some((re) => re.test(l)));
 }
 
 let failed = '';
