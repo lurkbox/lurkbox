@@ -47,7 +47,7 @@ async function evaluate(wsUrl, expression) {
 function uncaught() {
   // Capacitor copies the page's console to logcat (tag Capacitor/Console); Chromium logs uncaught errors as chromium.
   const log = adbTry('logcat', '-d', '-s', 'Capacitor/Console:*', 'chromium:*');
-  return log.split('\n').filter((l) => /Uncaught|Unhandled|TypeError|ReferenceError|SyntaxError/.test(l));
+  return log.split('\n').filter((l) => /Uncaught|Unhandled|startup failed|TypeError|ReferenceError|SyntaxError/.test(l));
 }
 
 let failed = '';
@@ -74,6 +74,8 @@ try {
 
   // Started: main.js ran up to buildRail() (the rail has entries) and a screen was drawn into #content.
   const state = await waitFor('the rail and a screen', async () => {
+    const early = uncaught();
+    if (early.length) return { error: early };
     const s = await evaluate(page.webSocketDebuggerUrl, `({
       rail: document.querySelectorAll('#rail button, #rail [role="button"], #rail a').length,
       content: document.querySelector('#content') ? document.querySelector('#content').childElementCount : 0,
@@ -81,8 +83,10 @@ try {
       app: !!window.__lurkbox,
       title: document.title,
     })`);
-    return s.app && s.rail > 0 && (s.content > 0 || s.modal > 0) ? s : JSON.stringify(s);
+    if (s.app && s.rail > 0 && (s.content > 0 || s.modal > 0)) return s;
+    throw new Error(JSON.stringify(s)); // not yet: waitFor keeps it as the last state
   }, 90_000);
+  if (state.error) throw new Error(`uncaught errors in the WebView:\n${state.error.join('\n')}`);
   console.log(`started: ${JSON.stringify(state)}`);
 
   await sleep(5000); // let anything scheduled at startup (update check, auth) run before reading the log
