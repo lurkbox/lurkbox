@@ -540,6 +540,8 @@ body.mini-player #player-stage:hover .mini-restore { display: block; }
 .chat-msg.anim-msg { background: color-mix(in srgb, var(--ann-blue) 18%, transparent); border-radius: 0.3rem; padding: 0.15rem 0.4rem; }
 .chat-msg.giant-emote .chat-text .emote:last-of-type { height: 4.5em; width: auto; }
 .chat-msg.cleared { opacity: 0.55; }
+.cheer { white-space: nowrap; }
+.cheer-amt { font-weight: 800; margin-left: 0.15em; }
 .chat-deleted { font-style: italic; color: var(--fg-dim); }
 .chat-msg.flash { animation: chat-flash 1.6s ease-out; }
 @keyframes chat-flash { from { background: color-mix(in srgb, var(--ring) 45%, transparent); } to { background: transparent; } }

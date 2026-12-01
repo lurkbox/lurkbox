@@ -10,6 +10,7 @@ import { emoteIndex } from './emote-index-store.js';
 import { BadgeCache, parseBadgesTag, lookupBadge } from './chat-badges.js';
 import { SevenTVEvents } from './seventv-events.js';
 import { addMention } from './mentions.js';
+import { CheermoteCache, cheerParts } from './chat-cheers.js';
 import { openMentions, mentionsButton } from './mentions-ui.js';
 import { msgMeta, stripReplyPrefix, noticeEvent, clearEvent, userStateEvent, fmtDuration, mentionsYou, parseHighlightWords } from './chat-meta.js';
 import { renderParts, renderBadges, applyPaint, attachChatTips } from './chat-render.js';
@@ -152,6 +153,7 @@ function chatBg() {
 }
 
 const badgeCache = new BadgeCache((path, query) => helix(path, query));
+const cheerCache = new CheermoteCache((path, query) => helix(path, query));
 const log = (line) => { try { window.lurkbox.log(`[chat] ${line}`); } catch { /* no platform log */ } };
 
 /** The chat-related settings, with defaults for settings saved before they existed. */
@@ -383,6 +385,8 @@ export class Chat {
     const { providers, animated, cosmetics } = this.prefs;
     this.index.setEnabled(providers);
     badgeCache.forChannel(roomId).then((t) => { if (!stale()) this.badges = t; });
+    this.cheers = null;
+    cheerCache.forChannel(roomId).then((m) => { if (!stale()) this.cheers = m; });
     let sevenSetId = null;
     const loads = [];
     for (const p of providers) {
@@ -695,8 +699,13 @@ export class Chat {
     const text = el('span', { class: 'chat-text' });
     const me = state.auth.user;
     const index = me && ev.userId && String(ev.userId) === String(me.id) ? this.lookup() : this.index;
-    text.append(renderParts(tokenize(ev.text, ev.emotes, index, { userId: ev.userId, animated: this.prefs.animated })));
     const meta = ev.meta || {};
+    let parts = tokenize(ev.text, ev.emotes, index, { userId: ev.userId, animated: this.prefs.animated });
+    if (meta.bits) {
+      parts = cheerParts(parts, this.cheers, { animated: this.prefs.animated });
+      for (const p of parts) if (p.t === 'cheer' && p.color) p.color = readableOn(p.color, chatBg());
+    }
+    text.append(renderParts(parts));
     const cls = ['chat-msg'];
     if (ev.action) cls.push('action');
     if (meta.highlighted) cls.push('hl-msg');

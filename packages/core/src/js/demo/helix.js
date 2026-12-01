@@ -110,6 +110,15 @@ export function demoHelix(db, req = {}, ctx = {}) {
       return list(db.badges);
     case '/chat/badges':
       return list([]); // the channel has no badges of its own; the global ones apply
+    case '/bits/cheermotes': {
+      // One global cheermote, "Cheer", with Twitch's five tiers and colours, drawn by the demo's emote pictures.
+      const tiers = [[1, '#979797'], [100, '#9c3ee8'], [1000, '#1db2a5'], [5000, '#0099fe'], [10000, '#f43021']].map(([min, color]) => {
+        const url = db.media(`img/emote/cheer${min}.svg`);
+        const set = { 1: url, 1.5: url, 2: url, 3: url, 4: url };
+        return { min_bits: min, id: String(min), color, can_cheer: true, show_in_bits_card: true, images: { dark: { animated: set, static: set }, light: { animated: set, static: set } } };
+      });
+      return list([{ prefix: 'Cheer', tiers, type: 'global_first_party', order: 1, last_updated: '2026-01-01T00:00:00Z', is_charitable: false }]);
+    }
     case '/chat/emotes/user': {
       // Your emotes, two to a page (so the core's pagination runs), with a template on the demo's own pictures.
       if (String(q.user_id) !== String(ctx.activeId)) return { ok: false, status: 400, error: 'Bad Request', data: { message: 'user_id must be the signed-in user' }, resetAt: null };

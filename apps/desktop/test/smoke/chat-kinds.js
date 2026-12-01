@@ -2,7 +2,7 @@
 // Chat message kinds smoke test, offline, in demo mode (LURKBOX_DEMO=1): the demo chat sends every kind in turn. Checks
 // a reply's "Replying to" line (and that choosing it reaches the parent), a watch streak card, a mention highlighted and
 // listed under the chat title's @ button, a blue announcement, a first-time chatter, a resub card, a channel-points
-// highlight, a cheer and a raid card. Then the user card from a message: Reply puts "Replying to @name" on the message
+// highlight, a cheer (its cheermote and amount) and a raid card. Then the user card from a message: Reply puts "Replying to @name" on the message
 // box and the sent message comes back as a reply; Add to quick chat saves the message for this channel. A timeout
 // (CLEARCHAT) greys out that chatter's messages. LURKBOX_SHOT_DIR=<dir> saves chat-kinds-*.png. Exits 0 on success.
 const fs = require('fs');
@@ -92,7 +92,7 @@ app.on('browser-window-created', (_e, win) => {
         first: has('.chat-msg.first-msg .chat-label'),
         resub: has('.chat-card.card-sub .chat-card-body'),
         highlighted: has('.chat-msg.hl-msg'),
-        cheer: "[...document.querySelectorAll('#chat .chat-label')].some((n) => /Cheered 100 bits/.test(n.textContent))",
+        cheer: "[...document.querySelectorAll('#chat .chat-label')].some((n) => /Cheered 100 bits/.test(n.textContent) && n.parentNode.querySelector('.cheer img.emote[data-provider=cheer]') && n.parentNode.querySelector('.cheer-amt').textContent === '100')",
         raid: has('.chat-card.card-raid'),
       };
       for (const [k, code] of Object.entries(kinds)) { await waitFor(`a ${k} message`, code, 90000); log(k); }
