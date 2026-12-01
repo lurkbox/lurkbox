@@ -538,6 +538,12 @@ body.mini-player #player-stage:hover .mini-restore { display: block; }
 .chat-msg.first-msg { box-shadow: inset 0.25rem 0 0 var(--ok); padding-left: 0.55rem; }
 .chat-msg.paid-msg { background: color-mix(in srgb, var(--warn) 18%, transparent); box-shadow: inset 0.25rem 0 0 var(--warn); border-radius: 0.3rem; padding: 0.15rem 0.4rem 0.15rem 0.55rem; }
 .chat-msg.anim-msg { background: color-mix(in srgb, var(--ann-blue) 18%, transparent); border-radius: 0.3rem; padding: 0.15rem 0.4rem; }
+/* Power-ups' message effects (Twitch's animation-id): a slow moving gradient behind the message. */
+.chat-msg.anim-simmer, .chat-msg.anim-rainbow-eclipse, .chat-msg.anim-cosmic-abyss { background-size: 300% 100%; animation: anim-msg 6s linear infinite; }
+.chat-msg.anim-simmer { background-image: linear-gradient(90deg, color-mix(in srgb, var(--ann-orange) 35%, transparent), color-mix(in srgb, var(--live) 35%, transparent), color-mix(in srgb, var(--ann-orange) 35%, transparent)); }
+.chat-msg.anim-rainbow-eclipse { background-image: linear-gradient(90deg, color-mix(in srgb, var(--live) 30%, transparent), color-mix(in srgb, var(--ann-orange) 30%, transparent), color-mix(in srgb, var(--ann-green) 30%, transparent), color-mix(in srgb, var(--ann-blue) 30%, transparent), color-mix(in srgb, var(--ann-purple) 30%, transparent), color-mix(in srgb, var(--live) 30%, transparent)); }
+.chat-msg.anim-cosmic-abyss { background-image: linear-gradient(90deg, color-mix(in srgb, var(--ann-purple) 35%, transparent), color-mix(in srgb, var(--ann-blue) 35%, transparent), color-mix(in srgb, var(--ann-purple) 35%, transparent)); }
+@keyframes anim-msg { from { background-position: 0% 0; } to { background-position: 300% 0; } }
 .chat-msg.giant-emote .chat-text .emote:last-of-type { height: 4.5em; width: auto; }
 .chat-msg.cleared { opacity: 0.55; }
 .cheer { white-space: nowrap; }
