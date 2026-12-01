@@ -35,9 +35,12 @@ async function evaluate(wsUrl, expression) {
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('DevTools socket failed')); });
   try {
     return await new Promise((res, rej) => {
+      const timer = setTimeout(() => rej(new Error(`no answer in 30 s to ${expression.slice(0, 60)}`)), 30_000);
+      ws.onclose = () => { clearTimeout(timer); rej(new Error('DevTools socket closed')); };
       ws.onmessage = (m) => {
         const msg = JSON.parse(m.data);
         if (msg.id !== 1) return;
+        clearTimeout(timer);
         if (msg.error) rej(new Error(msg.error.message));
         else if (msg.result.exceptionDetails) rej(new Error(msg.result.exceptionDetails.text));
         else res(msg.result.result.value);
@@ -102,6 +105,7 @@ try {
 
   // Go-live notifications: turning them on (the install granted the permission) schedules the job, and a forced run
   // finishes cleanly without a twitch.tv sign-in.
+  console.log(`go-live before: ${JSON.stringify(await evaluate(page.webSocketDebuggerUrl, 'window.lurkbox.goLiveStatus ? window.lurkbox.goLiveStatus() : null'))}`);
   const golive = await evaluate(page.webSocketDebuggerUrl, 'window.lurkbox.goLiveSet ? window.lurkbox.goLiveSet(true) : null');
   if (!golive || !golive.supported || !golive.enabled) throw new Error(`go-live notifications didn't turn on: ${JSON.stringify(golive)}`);
   console.log(`go-live: ${JSON.stringify(golive)}`);
@@ -133,6 +137,8 @@ if (failed) {
   console.error(`\nFAIL: ${failed}`);
   const errors = uncaught();
   if (errors.length) console.error(`\nWebView errors:\n${errors.join('\n')}`);
+  const tail = adbTry('logcat', '-d', '-t', '40', '-s', 'Lurkbox:*', 'Capacitor:*', 'Capacitor/Plugin:*', 'AndroidRuntime:*');
+  if (tail) console.error(`\nlogcat (Lurkbox, Capacitor, crashes):\n${tail}`);
   process.exit(1);
 }
 console.log('\nPASS: Lurkbox started on Android');
