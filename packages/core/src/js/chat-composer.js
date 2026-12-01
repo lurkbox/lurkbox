@@ -43,7 +43,12 @@ export class Composer {
     this.emoteBtn = onEmotes ? el('button', { type: 'button', class: 'cm-btn cm-emotes focusable', 'aria-label': 'Emotes', title: 'Emotes', dataset: { focusKey: 'cm-emotes' }, onclick: () => onEmotes(this.emoteBtn) }, icon('emote')) : null;
     this.quickBtn = onQuick ? el('button', { type: 'button', class: 'cm-btn cm-quick focusable', 'aria-label': 'Quick chat', title: 'Quick chat', dataset: { focusKey: 'cm-quick' }, onclick: () => onQuick(this.quickBtn) }, icon('quick')) : null;
     this.row = el('div', { class: 'cm-row' }, this.input, this.emoteBtn, this.quickBtn, this.sendBtn);
-    this.node = el('div', { class: 'chat-composer', hidden: true }, el('div', { class: 'cm-meta' }, this.note, this.counter), this.row);
+    // Replying to a message: a line above the box with ✕ (B in the box cancels it first).
+    this.reply = null;
+    this.replyText = el('span', { class: 'cm-reply-text' });
+    this.replyBar = el('div', { class: 'cm-reply', hidden: true }, this.replyText,
+      el('button', { type: 'button', class: 'cm-reply-x', 'aria-label': 'Cancel reply', title: 'Cancel reply', tabindex: '-1', onclick: () => this.setReply(null) }, '✕'));
+    this.node = el('div', { class: 'chat-composer', hidden: true }, this.replyBar, el('div', { class: 'cm-meta' }, this.note, this.counter), this.row);
     this.input.addEventListener('input', () => this.updateCounter());
     // While typing, the player's "video only when unfocused" mode leaves the chat alone (Steam's keyboard can take focus).
     this.node.addEventListener('focusin', () => document.body.classList.add('composing'));
@@ -55,6 +60,13 @@ export class Composer {
   }
 
   setMaxLength(n) { this.maxLength = n; this.updateCounter(); }
+
+  /** Reply target { id, name, text, userId } or null. */
+  setReply(r) {
+    this.reply = r && r.id ? r : null;
+    this.replyBar.hidden = !this.reply;
+    this.replyText.textContent = this.reply ? `Replying to @${this.reply.name}: ${this.reply.text}` : '';
+  }
 
   get visible() { return !this.node.hidden; }
 
@@ -102,7 +114,7 @@ export class Composer {
     if (caret != null) { try { this.input.setSelectionRange(caret, caret); } catch { /* not focused */ } }
   }
 
-  clear() { this.setDraft(''); }
+  clear() { this.setDraft(''); this.setReply(null); }
 
   /** Where an emote goes: the caret, or the end. */
   caret() {
@@ -118,8 +130,8 @@ export class Composer {
     this.sending = true;
     this.node.classList.add('sending');
     try {
-      const r = await this.onSend(text);
-      if (r && r.ok) this.clear();
+      const r = await this.onSend(text, this.reply);
+      if (r && r.ok) { this.clear(); this.setReply(null); }
     } finally {
       this.sending = false;
       this.node.classList.remove('sending');
@@ -140,7 +152,7 @@ export class Composer {
         else if (a && this.contains(a)) a.click();
         return true;
       case 'START': this.send(); return true;
-      case 'B': this.onLeave(); return true;
+      case 'B': if (this.reply) { this.setReply(null); return true; } this.onLeave(); return true;
       case 'X': if (this.onEmotes) { this.onEmotes(this.emoteBtn); return true; } return false;
       case 'Y': if (this.onQuick) { this.onQuick(this.quickBtn); return true; } return false;
       case 'LEFT':

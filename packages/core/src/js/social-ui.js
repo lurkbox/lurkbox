@@ -64,14 +64,21 @@ export function unblockUser(user) {
  * The small card for a chat user: their name, View channel and Block/Unblock. Your own name gets just View channel.
  * openChannel(user) leaves the player for the channel page.
  */
-export function openUserCard(user, { openChannel }) {
+export function openUserCard(user, { openChannel, message = null, onReply = null, onQuickChat = null }) {
   const name = user.name || user.login;
   const self = String(user.id) === String(me());
   const blocked = blocks.has(user.id);
+  // Opened from a chat message: the message, then Reply (live chat, signed in) and Add to quick chat.
+  const text = message && message.text;
+  const canReply = !!(onReply && message && message.id && message.live && state.auth.signedIn);
   const content = el('div', { class: 'user-card' },
     user.login && user.login !== String(name).toLowerCase() ? el('div', { class: 'social-sub' }, user.login) : null,
+    text ? el('div', { class: 'user-card-msg' }, text) : null,
+    text && (canReply || onQuickChat) ? el('div', { class: 'user-card-actions' },
+      canReply ? button('Reply', () => { m.close(); onReply({ id: message.id, name, text, userId: user.id }); }, { class: 'primary', dataset: { focusKey: 'uc-reply' } }) : null,
+      onQuickChat ? button('Add to quick chat', () => { m.close(); onQuickChat(text, message); }, { dataset: { focusKey: 'uc-quick' } }) : null) : null,
     el('div', { class: 'user-card-actions' },
-      user.login ? button('View channel', () => { m.close(); openChannel(user); }, { class: 'primary', dataset: { focusKey: 'uc-channel' } }) : null,
+      user.login ? button('View channel', () => { m.close(); openChannel(user); }, { class: canReply ? '' : 'primary', dataset: { focusKey: 'uc-channel' } }) : null,
       // Whispers aren't in Lurkbox yet; the button appears here once they are.
       !self && user.id && state.auth.signedIn
         ? button(blocked ? 'Unblock' : 'Block', () => { m.close(); (blocked ? unblockUser : blockUser)(user); }, { class: 'user-card-block', dataset: { focusKey: 'uc-block' } })

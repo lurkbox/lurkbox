@@ -69,6 +69,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   quickChat: DEFAULT_QUICK_CHAT, // saved phrases: { global: [...], channels: { <broadcaster id>: { login, phrases } } } (./quick-chat.js)
   searchHistoryOn: true, // remember searches (per account)
   hideBlockedChat: true, // Lurkbox chat leaves out messages from users you've blocked (Settings → Account)
+  chatMentions: true, // Lurkbox chat highlights messages that mention you and lists them (the chat title's @ button)
+  chatHighlightWords: '', // extra words that highlight a message like a mention (comma-separated)
   continueWatchingOn: true, // Following → Continue watching row (positions are saved either way, for the resume prompt)
   searchHistory: Object.freeze({}), // Search → Recent searches, per account: { <user id>: [{ q, at, pick? }] } (shared/search-history.js)
   emoteRecents: Object.freeze({}), // the emote picker's Recent tab, per account: { <user id>: [names] }
@@ -88,10 +90,11 @@ export function sanitizeSettings(patch) {
   if ('clientId' in patch) out.clientId = String(patch.clientId || '').trim().replace(/[^A-Za-z0-9]/g, '');
   if ('updateNotified' in patch) out.updateNotified = /^\d{1,6}\.\d{1,6}\.\d{1,6}(-[0-9A-Za-z.-]{1,64})?$/.test(String(patch.updateNotified || '')) ? String(patch.updateNotified) : '';
   if ('defaultQuality' in patch) out.defaultQuality = String(patch.defaultQuality || 'auto');
-  for (const k of ['chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'pipOnLeave', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'checkUpdates', 'showPredictions', 'strongFocus', 'reduceMotion']) {
+  for (const k of ['chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'pipOnLeave', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'chatMentions', 'checkUpdates', 'showPredictions', 'strongFocus', 'reduceMotion']) {
     if (k in patch) out[k] = !!patch[k];
   }
   if ('screenMargin' in patch) out.screenMargin = [0, 2.5, 5].includes(Number(patch.screenMargin)) && patch.screenMargin !== 'auto' ? Number(patch.screenMargin) : 0;
+  if ('chatHighlightWords' in patch) out.chatHighlightWords = String(patch.chatHighlightWords || '').replace(/[\r\n]+/g, ', ').slice(0, 400);
   if ('language' in patch) out.language = /^(auto|[a-z]{2}(-[A-Z]{2})?)$/.test(String(patch.language)) ? String(patch.language) : 'auto';
   if ('uiScale' in patch) { const n = Math.round(Number(patch.uiScale)); out.uiScale = Number.isFinite(n) ? Math.min(150, Math.max(90, n)) : 100; }
   if ('layoutMode' in patch) out.layoutMode = validLayoutMode(patch.layoutMode);

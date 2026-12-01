@@ -9,6 +9,9 @@ import { emoteCache } from './emote-providers.js';
 import { emoteIndex } from './emote-index-store.js';
 import { BadgeCache, parseBadgesTag, lookupBadge } from './chat-badges.js';
 import { SevenTVEvents } from './seventv-events.js';
+import { addMention } from './mentions.js';
+import { openMentions, mentionsButton } from './mentions-ui.js';
+import { msgMeta, stripReplyPrefix, noticeEvent, clearEvent, userStateEvent, fmtDuration, mentionsYou, parseHighlightWords } from './chat-meta.js';
 import { renderParts, renderBadges, applyPaint, attachChatTips } from './chat-render.js';
 import { toast } from './ui.js';
 import { hideFromChat } from './social.js';
@@ -57,6 +60,16 @@ export function parseIrc(line) {
   return { tags, prefix, command, params, trailing };
 }
 
+/** Moves every position in an emotes tag ("id:0-4,6-10/id2:…") back by `by` characters, dropping any before 0. */
+export function shiftEmotes(tag, by) {
+  if (!tag || !by) return tag || '';
+  return tag.split('/').map((part) => {
+    const [id, ranges] = part.split(':');
+    const kept = (ranges || '').split(',').map((r) => r.split('-').map(Number)).filter(([a, b]) => a - by >= 0 && b - by >= 0).map(([a, b]) => `${a - by}-${b - by}`);
+    return kept.length ? `${id}:${kept.join(',')}` : null;
+  }).filter(Boolean).join('/');
+}
+
 /** Converts a parsed IRC line into a chat event (pure; unit-tested). */
 export function ircEvent(m) {
   switch (m.command) {
@@ -68,7 +81,9 @@ export function ircEvent(m) {
       let action = false;
       const am = /^\u0001ACTION (.*)\u0001$/.exec(text);
       if (am) { text = am[1]; action = true; }
-      return {
+      const meta = msgMeta(m.tags);
+      if (meta && meta.reply) text = stripReplyPrefix(text, meta.reply);
+      const ev = {
         kind: 'msg',
         id: m.tags.id || '',
         nick: m.tags['display-name'] || m.prefix.split('!')[0],
@@ -81,6 +96,10 @@ export function ircEvent(m) {
         badges: m.tags.badges || '',
         emotes: m.tags.emotes || '',
       };
+      // The emotes tag counts characters of the original text: a stripped reply prefix shifts them.
+      if (meta && meta.reply && text !== (am ? am[1] : m.trailing || '')) ev.emotes = shiftEmotes(ev.emotes, Array.from((am ? am[1] : m.trailing || '')).length - Array.from(text).length);
+      if (meta) ev.meta = meta;
+      return ev;
     }
     case 'ROOMSTATE': {
       if (!m.tags['room-id']) return null;
@@ -90,7 +109,12 @@ export function ircEvent(m) {
       return { kind: 'room', roomId: m.tags['room-id'], modes };
     }
     case 'USERNOTICE':
-      return m.tags['system-msg'] ? { kind: 'system', text: m.tags['system-msg'] + (m.trailing ? ` — ${m.trailing}` : ''), notice: true } : null;
+      return noticeEvent(m.tags, (m.prefix || '').split('!')[0], m.trailing);
+    case 'CLEARCHAT':
+      return clearEvent(m.tags, m.trailing);
+    case 'USERSTATE':
+    case 'GLOBALUSERSTATE':
+      return userStateEvent(m.tags, m.command === 'GLOBALUSERSTATE');
     case 'CLEARMSG':
       return m.tags['target-msg-id'] ? { kind: 'delete', id: m.tags['target-msg-id'] } : null;
     case 'NOTICE':
@@ -163,7 +187,12 @@ export class Chat {
   constructor(panel) {
     this.panel = panel;
     this.list = el('div', { class: 'chat-list' });
-    this.title = el('div', { class: 'chat-title' }, 'Chat');
+    this.titleText = el('span', { class: 'chat-title-text' }, 'Chat');
+    // @: the Mentions list (mentions-ui.js); a mention picked from another channel goes to onOpenChannel(login).
+    this.onOpenChannel = null;
+    this.mentionsBtn = mentionsButton(() => this.openMentions());
+    this.title = el('div', { class: 'chat-title' }, this.titleText, this.mentionsBtn.node);
+    onState((what) => { if (what === 'settings' || what === 'auth' || what === 'signin') this.mentionsBtn.paint(); });
     // Follow mode: new messages keep the list at the bottom until you scroll up (or pick a line, or hover with the
     // mouse, like twitch.tv). Then the "Jump to latest" button counts what came in since and brings you back.
     this.following = true;
@@ -258,7 +287,7 @@ export class Chat {
     if (login === this.channel && this.ws) { this.jumpToLatest(); return; }
     this.leave();
     this.channel = login;
-    this.title.textContent = `Chat · ${login}`;
+    this.titleText.textContent = `Chat · ${login}`;
     this.list.replaceChildren();
     this.log.clear();
     this.queue = [];
@@ -279,7 +308,7 @@ export class Chat {
     this.leave();
     this.replayKey = key;
     this.channel = String(login || '').toLowerCase();
-    this.title.textContent = `Chat replay · ${this.channel || 'video'}`;
+    this.titleText.textContent = `Chat replay · ${this.channel || 'video'}`;
     this.list.replaceChildren();
     this.log.clear();
     this.queue = [];
@@ -390,6 +419,9 @@ export class Chat {
         if (ev.modes) this.setModes(parseRoomState(ev.modes, this.modes));
         break;
       case 'msg': this.onMessage(ev); break;
+      case 'notice': this.onNotice(ev); break;
+      case 'clear': this.onClear(ev); break;
+      case 'userstate': if (ev.color || ev.badges) this.own = { ...this.own, color: ev.color || this.own.color }; break;
       case 'system': this.system(ev.text, ev.notice ? 'notice' : ''); break;
       case 'delete': {
         const gone = this.log.remove((x) => x.id === ev.id);
@@ -410,8 +442,88 @@ export class Chat {
     const p = mine ? this.pending.match(ev) : null;
     const node = this.messageNode(ev);
     if (mine) node.classList.add('own');
+    else this.noteMention(ev, node);
     if (p && this.replaceItem(p.localId, node, ev.id)) return;
     this.add(node, ev.id);
+  }
+
+  /**
+   * Subs, gifts, raids, announcements, watch streaks…: a card with Twitch's own line, and the viewer's message under it
+   * drawn like any chat message. A mass gift's single gifts that follow it are folded into its card.
+   */
+  onNotice(ev) {
+    if (ev.userId && hideFromChat(ev, blocks, state.settings.hideBlockedChat !== false)) return;
+    if (ev.massGift > 1) this.massGift = { gifter: ev.gifter, left: ev.massGift, until: Date.now() + 60000 };
+    else if (ev.gifter && this.massGift && this.massGift.gifter === ev.gifter && this.massGift.left > 0 && Date.now() < this.massGift.until) {
+      this.massGift.left--;
+      return;
+    }
+    const head = el('div', { class: 'chat-card-head' }, el('span', { class: `chat-card-icon ci-${ev.card}`, 'aria-hidden': 'true' }),
+      el('span', { class: 'chat-card-text' }, ev.type === 'announcement' ? 'Announcement' : ev.system));
+    const node = el('div', { class: `chat-msg chat-card card-${ev.card}${ev.type === 'announcement' ? ` ann-${ev.color.toLowerCase()}` : ''}`, dataset: { id: ev.id, uid: ev.text ? ev.userId : '', login: ev.login, text: ev.text } }, head);
+    if (ev.text) {
+      const line = this.messageNode({ ...ev, color: ev.nameColor != null ? ev.nameColor : ev.color });
+      line.classList.add('chat-card-body');
+      delete line.dataset.uid;
+      node.append(line);
+      this.noteMention(ev, node);
+    }
+    this.add(node, ev.id);
+  }
+
+  /** A timeout or ban hides that user's messages ("message deleted"); a full clear empties the list. */
+  onClear(ev) {
+    if (!ev.userId) {
+      this.list.replaceChildren();
+      this.log.clear();
+      this.queue = [];
+      this.system('A moderator cleared the chat');
+      return;
+    }
+    let name = ev.login;
+    for (const item of [...this.log.items, ...this.queue]) {
+      const n = item.node;
+      if (n.dataset.uid !== ev.userId || n.classList.contains('cleared')) continue;
+      name = (n.querySelector('.chat-nick') || {}).textContent || name;
+      n.classList.add('cleared');
+      const text = n.querySelector(':scope > .chat-text, :scope > .chat-card-body > .chat-text');
+      if (text) text.replaceChildren(el('span', { class: 'chat-deleted' }, 'message deleted'));
+      n.dataset.text = '';
+    }
+    this.system(ev.seconds ? `${name} was timed out for ${fmtDuration(ev.seconds)}` : `${name} was banned`, 'notice');
+  }
+
+  /** Highlights a message that mentions you and records it for the @ list. */
+  noteMention(ev, node) {
+    const me = state.auth.user;
+    if (!me || state.settings.chatMentions === false || this.replayKey) return;
+    if (!mentionsYou(ev, me, parseHighlightWords(state.settings.chatHighlightWords))) return;
+    node.classList.add('mention');
+    addMention(me.id, { id: ev.id, channel: this.channel, nick: ev.nick, color: ev.color, text: ev.text });
+  }
+
+  openMentions() {
+    return openMentions({
+      onPick: (it) => {
+        if (it.channel === this.channel && this.revealMessage(it.id)) return;
+        if (it.channel === this.channel) { toast('That message isn\'t in chat any more', 2000); return; }
+        if (this.onOpenChannel && it.channel) this.onOpenChannel(it.channel);
+      },
+    });
+  }
+
+  /** Scrolls to a message still in the list and flashes it (a reply's parent, a mention). Returns false when gone. */
+  revealMessage(id) {
+    const item = id && this.log.items.find((x) => x.id === id);
+    if (!item || !item.node.isConnected) return false;
+    this.following = false;
+    item.node.scrollIntoView({ block: 'center', behavior: 'instant' });
+    this.readScroll();
+    this.syncJump();
+    item.node.classList.remove('flash');
+    void item.node.offsetWidth;
+    item.node.classList.add('flash');
+    return true;
   }
 
   /** Swaps the node of a message already in the list (or still queued). Returns false when it is gone. */
@@ -448,15 +560,16 @@ export class Chat {
   /**
    * Sends `text` to the channel as the signed-in account (Helix POST /chat/messages). With the IRC panel connected to
    * that room, the message shows at once (dimmed) and is confirmed by its echo; a refusal marks it and shows a toast.
-   * opts: { broadcasterId (default: this room), phrase (quick-chat cooldown key) }. Resolves interpretSendResult()'s
+   * opts: { broadcasterId (default: this room), phrase (quick-chat cooldown key), reply ({ id, name, text, userId }: send
+   * it as a Twitch reply to that message) }. Resolves interpretSendResult()'s
    * shape, or { ok: false, kind: 'auth'|'cooldown'|<buildSendRequest error> }.
    */
-  async send(text, { broadcasterId = null, phrase = null } = {}) {
+  async send(text, { broadcasterId = null, phrase = null, reply = null } = {}) {
     const auth = sendAuthState(state.auth);
     if (auth !== 'ok') { promptChatSignIn(auth); return { ok: false, kind: 'auth' }; }
     const me = state.auth.user;
     const roomId = String(broadcasterId || this.roomId || '');
-    const req = buildSendRequest({ broadcasterId: roomId, senderId: me.id, message: text });
+    const req = buildSendRequest({ broadcasterId: roomId, senderId: me.id, message: text, replyTo: reply && reply.id });
     if (req.error) {
       if (req.error === 'too-long') toast('That message is over Twitch\'s 500-character limit', 3000, 'warn');
       else if (req.error === 'no-channel') toast('Chat isn\'t connected yet', 2500, 'warn');
@@ -466,13 +579,13 @@ export class Chat {
     const gate = this.gate.check({ now, slowSec: roomId === this.roomId ? this.modes.slow : 0, exempt: this.slowExempt(), phrase });
     if (!gate.ok) { toast(waitText(gate), 2000); return { ok: false, kind: 'cooldown', ...gate }; }
     const undo = this.gate.mark({ now, phrase });
-    const localId = this.roomId === roomId && this.ws ? this.addOwn(req.body.message) : null;
+    const localId = this.roomId === roomId && this.ws ? this.addOwn(req.body.message, req.body.reply_parent_message_id ? reply : null) : null;
     let r;
     try { r = await window.lurkbox.helix(req); } catch (e) { r = { ok: false, status: 0, error: e.message, data: null }; }
     const res = interpretSendResult(r);
     if (res.ok) {
       if (localId) this.pending.setId(localId, res.id);
-      emitChatSent({ channel: this.roomId === roomId ? this.channel : null, roomId, text: req.body.message, id: res.id, user: me });
+      emitChatSent({ channel: this.roomId === roomId ? this.channel : null, roomId, text: req.body.message, id: res.id, user: me, reply: req.body.reply_parent_message_id ? reply : null });
       log(`sent a message to ${roomId}${res.id ? '' : ' (no id)'}`);
       return res;
     }
@@ -486,12 +599,13 @@ export class Chat {
   }
 
   /** Draws your own message right away (pending until its echo). Returns its local id. */
-  addOwn(text) {
+  addOwn(text, reply = null) {
     const me = state.auth.user;
     const localId = `local-${++this.localSeq}`;
     const node = this.messageNode({
       id: localId, nick: me.display_name || me.login, color: this.own.color, text, action: false,
       userId: String(me.id), roomId: this.roomId, badges: this.own.userId === String(me.id) ? this.own.badges : '', emotes: '',
+      meta: reply ? { reply: { id: reply.id, name: reply.name, text: reply.text, userId: reply.userId || '', login: '' } } : undefined,
     });
     node.classList.add('own', 'pending');
     this.pending.add({ localId, text, userId: String(me.id), at: Date.now() });
@@ -582,8 +696,48 @@ export class Chat {
     const me = state.auth.user;
     const index = me && ev.userId && String(ev.userId) === String(me.id) ? this.lookup() : this.index;
     text.append(renderParts(tokenize(ev.text, ev.emotes, index, { userId: ev.userId, animated: this.prefs.animated })));
-    return el('div', { class: `chat-msg${ev.action ? ' action' : ''}`, dataset: { id: ev.id, uid: ev.userId, login: ev.login || '' } },
-      renderBadges(badges), nick, ev.action ? ' ' : ': ', text);
+    const meta = ev.meta || {};
+    const cls = ['chat-msg'];
+    if (ev.action) cls.push('action');
+    if (meta.highlighted) cls.push('hl-msg');
+    if (meta.first) cls.push('first-msg');
+    if (meta.giant) cls.push('giant-emote');
+    if (meta.animated) cls.push('anim-msg', `anim-${String(meta.animated).replace(/[^a-z0-9-]/gi, '').toLowerCase()}`);
+    if (meta.paid) cls.push('paid-msg');
+    const node = el('div', { class: cls.join(' '), dataset: { id: ev.id, uid: ev.userId, login: ev.login || '', text: ev.text || '' } });
+    if (meta.reply) {
+      const r = meta.reply;
+      node.dataset.replyId = r.id;
+      node.append(el('div', { class: 'chat-reply', title: r.text, onclick: (e) => { e.stopPropagation(); if (!this.revealMessage(r.id)) toast('That message isn\'t in chat any more', 2000); } },
+        el('span', { class: 'chat-reply-arrow', 'aria-hidden': 'true' }, '↪ '), `Replying to @${r.name}: `, el('span', { class: 'chat-reply-text' }, r.text)));
+    }
+    const labels = [];
+    if (meta.first) labels.push('First message');
+    if (meta.highlighted) labels.push('Highlighted');
+    if (meta.reward) labels.push('Channel points reward');
+    if (meta.bits) labels.push(`Cheered ${meta.bits.toLocaleString('en-US')} bits`);
+    if (meta.paid) labels.push(`Hype Chat · ${meta.paid}`);
+    if (meta.sourceRoomId) labels.push('From a shared chat');
+    if (labels.length) node.append(el('div', { class: 'chat-label' }, labels.join(' · ')));
+    if (meta.sourceRoomId) this.labelSource(node.lastChild, meta.sourceRoomId);
+    node.append(renderBadges(badges) || '', nick, ev.action ? ' ' : ': ', text);
+    return node;
+  }
+
+  /** "From a shared chat" → "From <channel>'s chat" once the room's name is known (Helix, cached). */
+  labelSource(label, roomId) {
+    if (!this.roomNames) this.roomNames = new Map();
+    const set = (name) => { if (name && label.isConnected !== false) label.textContent = label.textContent.replace('From a shared chat', `From ${name}'s chat`); };
+    const known = this.roomNames.get(roomId);
+    if (typeof known === 'string') { set(known); return; }
+    if (!known) {
+      this.roomNames.set(roomId, helix('/users', { id: roomId }).then((r) => {
+        const name = (r && r.data && r.data[0] && r.data[0].display_name) || '';
+        this.roomNames.set(roomId, name);
+        return name;
+      }).catch(() => { this.roomNames.delete(roomId); return ''; }));
+    }
+    Promise.resolve(this.roomNames.get(roomId)).then(set);
   }
 
   /** 7TV cosmetics arrived for some users: repaint their names already on screen. */
@@ -611,7 +765,11 @@ export class Chat {
   openUser(msg) {
     const nick = msg.querySelector('.chat-nick');
     if (!nick || !msg.dataset.uid || !this.onUser) return false;
-    this.onUser({ id: msg.dataset.uid, login: msg.dataset.login || '', name: nick.textContent, color: nick.style.color || '' });
+    const user = { id: msg.dataset.uid, login: msg.dataset.login || '', name: nick.textContent, color: nick.style.color || '' };
+    // The message itself, for Reply and Add to quick chat (not in a replay, and not your own unsent copy).
+    const id = msg.dataset.id || '';
+    const message = { id: this.replayKey || id.startsWith('local-') ? '' : id, text: msg.dataset.text || '', live: !this.replayKey, roomId: this.roomId, channel: this.channel };
+    this.onUser(user, message);
     return true;
   }
 

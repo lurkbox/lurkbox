@@ -25,8 +25,10 @@ test('PING, RECONNECT, CLEARMSG and USERNOTICE', () => {
   assert.equal(ircEvent(parseIrc(':tmi.twitch.tv RECONNECT')).kind, 'reconnect');
   assert.deepEqual(ircEvent(parseIrc('@login=x;target-msg-id=abc-123 :tmi.twitch.tv CLEARMSG #chan :bad')), { kind: 'delete', id: 'abc-123' });
   const raid = ircEvent(parseIrc('@msg-id=raid;system-msg=5\\sraiders\\sfrom\\sFoo :tmi.twitch.tv USERNOTICE #chan'));
-  assert.equal(raid.kind, 'system');
-  assert.equal(raid.text, '5 raiders from Foo');
+  assert.equal(raid.kind, 'notice');
+  assert.equal(raid.card, 'raid');
+  assert.equal(raid.system, '5 raiders from Foo');
+  assert.equal(raid.text, '');
 });
 
 test('MessageLog keeps only the newest 150 messages', () => {

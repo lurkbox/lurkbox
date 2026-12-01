@@ -50,27 +50,58 @@ export const LINES = [
 /** Tag value escaping for IRC (spaces → \s). */
 const tagEsc = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\:').replace(/ /g, '\\s');
 
-/** The n-th demo chat message for a channel, as an IRC PRIVMSG line (deterministic). */
-export function chatLine(channel, roomId, n) {
+function base(channel, roomId, n) {
   const r = rng(hash(channel) + n * 7919);
   const [nick, color, badges, uid] = CHATTERS[Math.floor(r() * CHATTERS.length)];
   const text = LINES[(n * 5 + Math.floor(r() * 3)) % LINES.length];
-  const tags = {
-    'badge-info': '', badges, color, 'display-name': nick, emotes: '', id: `demo-${channel}-${n}`,
-    mod: badges.includes('moderator') ? '1' : '0', 'room-id': roomId, 'tmi-sent-ts': String(1773518400000 + n * 1500), 'user-id': uid,
+  return {
+    nick, text, login: nick.toLowerCase(),
+    tags: {
+      'badge-info': '', badges, color, 'display-name': nick, emotes: '', id: `demo-${channel}-${n}`,
+      mod: badges.includes('moderator') ? '1' : '0', 'room-id': roomId, 'tmi-sent-ts': String(1773518400000 + n * 1500), 'user-id': uid,
+    },
   };
-  const tagStr = Object.entries(tags).map(([k, v]) => `${k}=${tagEsc(v)}`).join(';');
-  const login = nick.toLowerCase();
-  return `@${tagStr} :${login}!${login}@${login}.tmi.twitch.tv PRIVMSG #${channel} :${text}`;
+}
+const tagLine = (tags) => Object.entries(tags).map(([k, v]) => `${k}=${tagEsc(v)}`).join(';');
+
+// Every fourth message is one of these, in turn, so demo chat (and the smoke tests) shows every kind of message.
+const SPECIALS = ['reply', 'streak', 'mention', 'announcement', 'first', 'resub', 'highlighted', 'cheer', 'raid'];
+
+/** The n-th demo chat message for a channel, as an IRC line (deterministic). */
+export function chatLine(channel, roomId, n) {
+  const b = base(channel, roomId, n);
+  const kind = n % 4 === 3 ? SPECIALS[Math.floor(n / 4) % SPECIALS.length] : null;
+  const priv = (tags, text) => `@${tagLine(tags)} :${b.login}!${b.login}@${b.login}.tmi.twitch.tv PRIVMSG #${channel} :${text}`;
+  const notice = (tags, text) => `@${tagLine({ ...b.tags, login: b.login, ...tags })} :tmi.twitch.tv USERNOTICE #${channel}${text ? ` :${text}` : ''}`;
+  switch (kind) {
+    case 'reply': {
+      const p = base(channel, roomId, n - 1);
+      return priv({ ...b.tags, 'reply-parent-msg-id': p.tags.id, 'reply-parent-user-id': p.tags['user-id'], 'reply-parent-user-login': p.login, 'reply-parent-display-name': p.nick, 'reply-parent-msg-body': p.text, 'reply-thread-parent-msg-id': p.tags.id }, `@${p.login} same here`);
+    }
+    case 'streak': return notice({ 'msg-id': 'viewermilestone', 'msg-param-category': 'watch-streak', 'msg-param-value': '5', 'system-msg': `${b.nick} watched 5 consecutive streams this month and sparked a watch streak!` }, 'five in a row!');
+    case 'mention': return priv(b.tags, '@lurker are you watching this?');
+    case 'announcement': return notice({ 'msg-id': 'announcement', 'msg-param-color': 'BLUE', 'system-msg': '' }, 'Be kind in chat, and have fun!');
+    case 'first': return priv({ ...b.tags, 'first-msg': '1' }, 'first time here, hi all!');
+    case 'resub': return notice({ 'msg-id': 'resub', 'msg-param-cumulative-months': '12', 'msg-param-sub-plan': '1000', 'system-msg': `${b.nick} subscribed at Tier 1. They've subscribed for 12 months!` }, 'a whole year already');
+    case 'highlighted': return priv({ ...b.tags, 'msg-id': 'highlighted-message' }, 'this one is highlighted with channel points');
+    case 'cheer': return priv({ ...b.tags, bits: '100' }, 'Cheer100 great stream');
+    case 'raid': return notice({ 'msg-id': 'raid', 'msg-param-viewerCount': '42', 'system-msg': `42 raiders from ${b.nick} have joined!` }, '');
+    default: return priv(b.tags, b.text);
+  }
 }
 
 /** Your own message as the IRC echo the anonymous chat connection gets after a Helix send. */
-export function ownLine({ channel, roomId, user, text, id, color = '#9BE37A', badges = '' }) {
+export function ownLine({ channel, roomId, user, text, id, color = '#9BE37A', badges = '', reply = null }) {
   const login = String(user.login || 'lurker').toLowerCase();
   const tags = {
     'badge-info': '', badges, color, 'display-name': user.display_name || login, emotes: '', id: String(id || ''),
     mod: '0', 'room-id': String(roomId), 'tmi-sent-ts': String(Date.now()), 'user-id': String(user.id),
   };
+  if (reply) {
+    const rl = String(reply.login || reply.name || '').toLowerCase();
+    Object.assign(tags, { 'reply-parent-msg-id': reply.id, 'reply-parent-user-id': String(reply.userId || ''), 'reply-parent-user-login': rl, 'reply-parent-display-name': reply.name || rl, 'reply-parent-msg-body': reply.text || '', 'reply-thread-parent-msg-id': reply.id });
+    text = `@${rl} ${text}`;
+  }
   const tagStr = Object.entries(tags).map(([k, v]) => `${k}=${tagEsc(v)}`).join(';');
   return `@${tagStr} :${login}!${login}@${login}.tmi.twitch.tv PRIVMSG #${channel} :${text}`;
 }

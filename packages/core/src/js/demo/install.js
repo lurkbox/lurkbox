@@ -179,7 +179,7 @@ export function demoWebSocket(ctx) {
 
     /** The echo of a message sent through Helix (demo mode's stand-in for Twitch relaying it to the channel). */
     echo(detail) {
-      this.later(() => this.emit(ownLine({ channel: this.channel, roomId: this.roomId, user: detail.user, text: detail.text, id: detail.id })), 250);
+      this.later(() => this.emit(ownLine({ channel: this.channel, roomId: this.roomId, user: detail.user, text: detail.text, id: detail.id, reply: detail.reply })), 250);
     }
 
     startIrc(channel) {

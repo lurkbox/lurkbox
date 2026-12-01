@@ -8,6 +8,8 @@ import { confirmDialog } from '../modal.js';
 import { tw } from '../api.js';
 import { phraseEditor, pickChannelList, quickChatSetting } from '../quick-chat.js';
 import { emoteIndex } from '../emote-index-store.js';
+import { promptText } from '../text-entry.js';
+import { parseHighlightWords } from '../chat-meta.js';
 
 /** What the chat controls need to know about the screen (also used by the player's chat pop-over). */
 export function chatEnv(direct = true) {
@@ -40,6 +42,7 @@ export const CHAT_TOGGLES = [
   { key: 'chatEmotesFfz', label: 'FrankerFaceZ emotes', help: 'Emotes from frankerfacez.com.' },
   { key: 'chatAnimatedEmotes', label: 'Animated emotes', help: 'Off shows the first frame. Saves a little CPU while a game runs.' },
   { key: 'chat7tvCosmetics', label: '7TV name paints and badges', help: 'Coloured names and badges of chatters who use 7TV, plus their personal emotes.' },
+  { key: 'chatMentions', label: 'Highlight mentions', help: 'Messages with your name, replies to you and your highlight words stand out, and the chat title\'s @ button lists them.' },
 ];
 
 /** Settings → Chat → Twitch chat size: Auto (the TV rule; the label shows the current value) or a fixed zoom. */
@@ -110,6 +113,13 @@ export function chatSettingsRows({ row, rerender, pickRow }) {
     onYes: async () => { await saveSettings(resetChatLayoutPatch()); toast('Chat layout reset', 2000, 'ok'); rerender(); },
   }), { dataset: { setting: 'chatLayoutReset' } }), 'Also in the player: the chat button opens the same controls.'));
   for (const t of CHAT_TOGGLES) rows.push(row(t.label, toggle(t.key), t.help));
+  const words = parseHighlightWords(s.chatHighlightWords);
+  rows.push(row('Highlight words', button(words.length ? `Edit (${words.length})` : 'Add', async () => {
+    const r = await promptText({ title: 'Highlight words', value: words.join(', '), maxLength: 400, placeholder: 'e.g. ramen, lurkbox', deletable: words.length > 0, help: 'Separate words with commas. Messages containing one are highlighted like a mention.' });
+    if (!r) return;
+    await saveSettings({ chatHighlightWords: r.action === 'delete' ? '' : parseHighlightWords(r.value).join(', ') });
+    rerender();
+  }, { dataset: { setting: 'chatHighlightWords' } }), words.length ? words.join(', ') : 'Words besides your name that highlight a message.'));
   rows.push(row('Clear emote index', button('Clear', () => confirmDialog({
     title: 'Clear emote index?',
     message: 'Forgets the channel emote sets Lurkbox has seen, for this account. Emote search → Seen channels starts empty and fills again as you watch.',

@@ -27,7 +27,7 @@ export class ChatSending {
     this.current = current;
     this.composer = new Composer({
       chat,
-      onSend: (text) => chat.send(text, { broadcasterId: this.broadcasterId() }),
+      onSend: (text, reply) => chat.send(text, { broadcasterId: this.broadcasterId(), reply }),
       onLeave,
       onEmotes: (b) => this.openPicker('emotes', b),
       onQuick: (b) => this.openPicker('quick', b),
