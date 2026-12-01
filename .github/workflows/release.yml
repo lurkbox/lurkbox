@@ -45,7 +45,7 @@ jobs:
       matrix:
         include:
           - { name: Windows (unsigned), os: windows-latest, dist: 'dist:win' }
-          - { name: macOS (unsigned), os: macos-15, dist: 'dist:mac' }
+          - { name: macOS (unsigned), os: macos-15-intel, dist: 'dist:mac' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,7 +57,11 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm rebuild electron
-      - run: npm run ${{ matrix.dist }} -w apps/desktop -- --publish never
+      # Spotlight indexing keeps the dmg's volume busy ("hdiutil: couldn't eject … Resource busy"): off, and one retry.
+      - if: runner.os == 'macOS'
+        run: sudo mdutil -a -i off || true
+      - run: npm run ${{ matrix.dist }} -w apps/desktop -- --publish never || npm run ${{ matrix.dist }} -w apps/desktop -- --publish never
+        shell: bash
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -111,8 +115,9 @@ jobs:
     name: GitHub release
     runs-on: ubuntu-latest
     needs: [appimage, android, desktop-other]
-    # macOS runners aren't always available to this org (jobs got cancelled waiting for one), so Windows and macOS are
-    # best effort: the release goes out with whatever they built, as long as the AppImage and the APK are there.
+    # Hosted macOS runners are sometimes unavailable (the arm64 ones never picked up the v0.3.0 job), so Windows and
+    # macOS are best effort: the release goes out with whatever they built, as long as the AppImage and the APK are
+    # there. A missing macOS build is added later with the "Release macOS backfill" workflow.
     if: ${{ always() && needs.appimage.result == 'success' && needs.android.result == 'success' }}
     permissions:
       contents: write
