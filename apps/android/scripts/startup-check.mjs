@@ -137,8 +137,8 @@ if (failed) {
   console.error(`\nFAIL: ${failed}`);
   const errors = uncaught();
   if (errors.length) console.error(`\nWebView errors:\n${errors.join('\n')}`);
-  const tail = adbTry('logcat', '-d', '-t', '40', '-s', 'Lurkbox:*', 'Capacitor:*', 'Capacitor/Plugin:*', 'AndroidRuntime:*');
-  if (tail) console.error(`\nlogcat (Lurkbox, Capacitor, crashes):\n${tail}`);
+  const tail = adbTry('logcat', '-d', '-t', '150');
+  console.error(`\nlogcat (last lines):\n${tail || '(empty)'}`);
   process.exit(1);
 }
 console.log('\nPASS: Lurkbox started on Android');
