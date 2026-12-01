@@ -25,6 +25,7 @@
     "test:points-cookies": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/points-cookies.js",
     "test:chat": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/chat.js",
     "test:chat-send": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/chat-send.js",
+    "test:chat-jump": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/chat-jump.js",
     "screenshots": "node scripts/screenshots.mjs",
     "test:channel": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/channel.js",
     "test:continue": "env -u ELECTRON_RUN_AS_NODE -u WAYLAND_DISPLAY electron test/smoke/continue-watching.js",
