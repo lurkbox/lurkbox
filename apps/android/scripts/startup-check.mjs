@@ -42,7 +42,7 @@ async function evaluate(wsUrl, expression) {
         else if (msg.result.exceptionDetails) rej(new Error(msg.result.exceptionDetails.text));
         else res(msg.result.result.value);
       };
-      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
     });
   } finally { ws.close(); }
 }
@@ -99,6 +99,27 @@ try {
   if (errors.length) throw new Error(`uncaught errors in the WebView:\n${errors.join('\n')}`);
   if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited');
   console.log('no uncaught errors');
+
+  // Go-live notifications: turning them on (the install granted the permission) schedules the job, and a forced run
+  // finishes cleanly without a twitch.tv sign-in.
+  const golive = await evaluate(page.webSocketDebuggerUrl, 'window.lurkbox.goLiveSet ? window.lurkbox.goLiveSet(true) : null');
+  if (!golive || !golive.supported || !golive.enabled) throw new Error(`go-live notifications didn't turn on: ${JSON.stringify(golive)}`);
+  console.log(`go-live: ${JSON.stringify(golive)}`);
+  await sleep(3000); // the first check runs right away when turned on; only the forced job's line counts
+  adb('logcat', '-c');
+  adb('shell', 'cmd', 'jobscheduler', 'run', '-f', APP_ID, '4801');
+  const ran = await waitFor('the go-live check', () => adbTry('logcat', '-d', '-s', 'Lurkbox:*').split('\n').filter((l) => l.includes('[go-live]')).pop(), 60_000);
+  if (/failed/.test(ran)) throw new Error(`the go-live check failed: ${ran}`);
+  console.log(`go-live check: ${ran.replace(/^.*\[go-live\]/, '[go-live]')}`);
+
+  // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
+  adb('shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
+  const opened = await waitFor('the channel from the notification', async () => {
+    const p = await evaluate(page.webSocketDebuggerUrl, '(() => { const p = window.__lurkbox.player; return p && p.current ? { active: !!p.active, login: p.current.login || null } : null; })()');
+    if (p && p.active && p.login === 'twitch') return p;
+    throw new Error(JSON.stringify(p));
+  }, 30_000);
+  console.log(`opened from a notification: ${JSON.stringify(opened)}`);
 } catch (e) {
   failed = e.message;
 } finally {

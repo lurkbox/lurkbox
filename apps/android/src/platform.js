@@ -125,6 +125,17 @@ export class ResumePositions {
  * @param {(text: string) => string} d.qrSvg
  * @param {string} d.version
  */
+/** LurkboxNative's go-live state, checked: { supported, enabled, permission, muted: [{ id, login, name }] }. */
+export function goLiveState(r) {
+  const muted = Array.isArray(r && r.muted) ? r.muted : [];
+  return {
+    supported: !!(r && r.supported),
+    enabled: !!(r && r.enabled),
+    permission: r && r.permission === 'granted' ? 'granted' : 'denied',
+    muted: muted.filter((m) => m && /^\d{1,20}$/.test(String(m.id))).map((m) => ({ id: String(m.id), login: String(m.login || ''), name: String(m.name || m.login || m.id) })),
+  };
+}
+
 export function createPlatform({ fetch, prefs, secure = null, app, native = {}, qrSvg, version = '0.0.0', setInterval: every = setInterval, features = {} }) {
   const bus = new Emitter();
   const on = (name) => (cb) => { bus.on(name, cb); return () => bus.off(name, cb); };
@@ -238,6 +249,19 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
       if (h && h.catch) h.catch(() => {});
     } catch { /* no events: the window still works, without its button */ }
   }
+  // Go-live notifications (GoLive.java): a tapped one opens its channel (openChannel now, takeOpenRequest at start).
+  if (native.addListener) {
+    try {
+      const h = native.addListener('openChannel', (d) => { if (d && typeof d.channel === 'string') bus.emit('open', { channel: d.channel, name: d.name || d.channel }); });
+      if (h && h.catch) h.catch(() => {});
+    } catch { /* no events: the channel still opens when the app starts from the notification */ }
+  }
+  const goLiveMembers = native.goLiveStatus ? {
+    goLiveStatus: () => native.goLiveStatus().then(goLiveState),
+    goLiveSet: (enabled) => native.goLiveSet({ enabled: !!enabled }).then(goLiveState),
+    goLiveUnmute: (id) => native.goLiveUnmute({ id: String(id) }).then(goLiveState),
+  } : {};
+
   const pipSupported = (async () => {
     if (!native.pipSupported) return false;
     try { return !!(await native.pipSupported()).supported; } catch { return false; }
@@ -430,9 +454,16 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
     dropsPad: drops ? (key) => drops.pad(key) : async () => 'close',
     dropsClose: drops ? () => drops.close() : async () => false,
     ...pageMembers,
+    ...goLiveMembers,
 
-    // ---- open requests (Android intents / deep links, later) ----
-    openReady: async () => null,
+    // ---- open requests (a tapped go-live notification) ----
+    openReady: async () => {
+      if (!native.takeOpenRequest) return null;
+      try {
+        const r = await native.takeOpenRequest();
+        return r && typeof r.channel === 'string' && r.channel ? { channel: r.channel, name: r.name || r.channel } : null;
+      } catch { return null; }
+    },
     onOpenChannel: on('open'),
 
     // ---- predictions and polls (shared/predictions.js) ----

@@ -59,6 +59,7 @@ public class MainActivity extends BridgeActivity {
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
         webView.requestFocus();
+        takeOpenIntent(getIntent());
         if (pipSupported(this)) {
             pipReceiver = new BroadcastReceiver() {
                 @Override
@@ -71,6 +72,32 @@ public class MainActivity extends BridgeActivity {
                 }
             };
             ContextCompat.registerReceiver(this, pipReceiver, new IntentFilter(PIP_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED);
+        }
+    }
+
+    /** A channel to open from a go-live notification, kept until the page asks for it (LurkboxNative.takeOpenRequest). */
+    private static JSObject pendingOpen;
+
+    static synchronized JSObject takePendingOpen() { JSObject r = pendingOpen; pendingOpen = null; return r; }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        takeOpenIntent(intent);
+    }
+
+    /** A tapped go-live notification: the page opens the channel (now if it is listening, else when it is ready). */
+    private void takeOpenIntent(Intent intent) {
+        String login = intent == null ? null : intent.getStringExtra(GoLive.EXTRA_LOGIN);
+        if (login == null || !login.matches(GoLive.LOGIN_RE)) return;
+        String name = intent.getStringExtra(GoLive.EXTRA_NAME);
+        JSObject data = new JSObject();
+        data.put("channel", login.toLowerCase(java.util.Locale.ROOT));
+        data.put("name", name == null || name.length() > 64 ? login : name);
+        intent.removeExtra(GoLive.EXTRA_LOGIN); // not again after a rotation or a restore
+        if (!LurkboxNativePlugin.emitIfListening("openChannel", data)) {
+            synchronized (MainActivity.class) { pendingOpen = data; }
         }
     }
 

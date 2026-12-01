@@ -16,6 +16,7 @@ import { chatSettingsRows } from './settings-chat.js';
 import { LAYOUT_MODES, LAYOUT_LABELS } from '../../shared/layout-mode.js';
 import { subscriptionsView, blockedView } from '../social-ui.js';
 import { hasUpdates, updateRow } from '../updates.js';
+import { goLiveRows } from './settings-golive.js';
 
 function row(label, control, help) {
   return el('div', { class: 'setting-row' },
@@ -229,6 +230,7 @@ export function settingsView() {
           }, { class: 'clear-whispers' }), t('Whispers are kept on this device only (at most 50 conversations of 200 messages), per account.')) : null,
           row(t('Refresh live lists'), pickRow('refreshInterval', t('Refresh live lists every'), [10, 15, 30, 60].map((v) => ({ value: v, label: `${v} s` })))),
           row(t('Hide chat and controls when Lurkbox isn\'t focused'), toggle('videoOnlyUnfocused'), t('Shows just the video while another app (e.g. a game under Floater) has focus.')),
+          goLiveRows({ row }),
           state.info.pip ? row(t('Picture-in-picture when leaving the app'), toggle('pipOnLeave'), t('While a video plays, going home or switching apps keeps it playing in a small window.')) : null,
           row(t('Confirm before exiting'), toggle('confirmExit'), t('B on the home screen exits Lurkbox.')),
           row(t('Navigation sounds'), toggle('navSounds'), t('Quiet ticks when you move, select and go back with the controller.')),
