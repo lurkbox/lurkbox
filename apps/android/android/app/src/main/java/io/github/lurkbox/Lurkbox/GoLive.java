@@ -76,19 +76,28 @@ final class GoLive {
         return NotificationManagerCompat.from(c).areNotificationsEnabled() ? "granted" : "denied";
     }
 
-    static void setEnabled(Context c, boolean on) {
-        SharedPreferences.Editor e = prefs(c).edit().putBoolean("enabled", on);
-        if (on) e.remove("lastOk").remove("user"); // the next check only records what is live
-        e.commit();
+    /** Turns the periodic check on or off; false (and left off) when the system wouldn't schedule it. */
+    static boolean setEnabled(Context c, boolean on) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if (js == null) return;
-        if (!on) { js.cancel(JOB_ID); return; }
+        if (!on) {
+            prefs(c).edit().putBoolean("enabled", false).commit();
+            if (js != null) js.cancel(JOB_ID);
+            return true;
+        }
+        if (js == null) return false;
         JobInfo info = new JobInfo.Builder(JOB_ID, new ComponentName(c, GoLiveJob.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPersisted(true)
             .setPeriodic(PERIOD_MS)
             .build();
-        js.schedule(info);
+        try {
+            if (js.schedule(info) != JobScheduler.RESULT_SUCCESS) return false;
+        } catch (RuntimeException e) {
+            android.util.Log.w("Lurkbox", "[go-live] could not schedule: " + e.getMessage());
+            return false;
+        }
+        prefs(c).edit().putBoolean("enabled", true).remove("lastOk").remove("user").commit(); // the next check only records what is live
+        return true;
     }
 
     /** The muted channels: [{ id, login, name }]. */

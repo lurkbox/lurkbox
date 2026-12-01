@@ -115,8 +115,7 @@ public class LurkboxNativePlugin extends Plugin {
     }
 
     private void enableGoLive(boolean on) {
-        GoLive.setEnabled(getContext(), on);
-        if (!on) return;
+        if (!GoLive.setEnabled(getContext(), on) || !on) return;
         // The first check now: it only records what is already live, so turning it on doesn't announce those.
         String token;
         try { token = WebCookies.authToken(); } catch (Exception e) { token = null; }

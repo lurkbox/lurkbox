@@ -75,4 +75,6 @@
          periodic check scheduled across restarts (JobInfo.setPersisted). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The check only runs with a network (a JobScheduler connectivity constraint needs this). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>
