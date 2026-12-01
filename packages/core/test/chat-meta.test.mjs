@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseIrc, ircEvent, shiftEmotes } from '../src/js/chat.js';
-import { mentionsYou, parseHighlightWords, fmtDuration, paidAmount } from '../src/js/chat-meta.js';
+import { mentionsYou, parseHighlightWords, fmtDuration, paidAmount, atParts } from '../src/js/chat-meta.js';
 import { buildSendRequest } from '../src/js/chat-send.js';
 
 const ev = (line) => ircEvent(parseIrc(line));
@@ -79,4 +79,16 @@ test('sending a reply adds reply_parent_message_id (and only a sane id)', () => 
   assert.equal(r.body.reply_parent_message_id, 'abcd-1234-ef');
   assert.equal(buildSendRequest({ broadcasterId: '1', senderId: '2', message: 'hi', replyTo: 'bad id!' }).body.reply_parent_message_id, undefined);
   assert.equal(buildSendRequest({ broadcasterId: '1', senderId: '2', message: 'hi' }).body.reply_parent_message_id, undefined);
+});
+
+test('@names split out with the chatter\'s colour; you are marked; emails and partial words are left alone', () => {
+  const colors = { alice: '#ff0000' };
+  const parts = atParts([{ t: 'text', s: '@Alice hi, @bob and @lurker! mail me@x.com' }, { t: 'emote', emote: {} }, { t: 'text', s: ' (@alice)' }], (l) => colors[l] || '', 'Lurker');
+  assert.deepEqual(parts.map((p) => p.t), ['at', 'text', 'at', 'text', 'at', 'text', 'emote', 'text', 'at', 'text']);
+  assert.deepEqual(parts[0], { t: 'at', name: '@Alice', login: 'alice', color: '#ff0000', me: false });
+  assert.equal(parts[2].color, '');
+  assert.equal(parts[4].me, true);
+  assert.equal(parts[5].s, '! mail me@x.com');
+  assert.equal(parts[7].s, ' (');
+  assert.deepEqual(atParts([{ t: 'text', s: 'no at here' }], () => ''), [{ t: 'text', s: 'no at here' }]);
 });

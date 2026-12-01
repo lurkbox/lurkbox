@@ -12,6 +12,7 @@ import { SevenTVEvents } from './seventv-events.js';
 import { addMention } from './mentions.js';
 import { CheermoteCache, cheerParts } from './chat-cheers.js';
 import { openMentions, mentionsButton } from './mentions-ui.js';
+import { atParts } from './chat-meta.js';
 import { msgMeta, stripReplyPrefix, noticeEvent, clearEvent, userStateEvent, fmtDuration, mentionsYou, parseHighlightWords } from './chat-meta.js';
 import { renderParts, renderBadges, applyPaint, attachChatTips } from './chat-render.js';
 import { toast } from './ui.js';
@@ -238,6 +239,7 @@ export class Chat {
     // Blocked users' messages leave the list as soon as you block them (and new ones are dropped in onMessage).
     blocks.subscribe(() => this.dropBlocked());
     this.log = new MessageLog(MAX_MESSAGES);
+    this.nameColors = new Map(); // login → Twitch colour, for @name in messages (the newest 500 chatters)
     this.ws = null;
     this.channel = null;
     this.retry = 0;
@@ -386,7 +388,7 @@ export class Chat {
     this.index.setEnabled(providers);
     badgeCache.forChannel(roomId).then((t) => { if (!stale()) this.badges = t; });
     this.cheers = null;
-    cheerCache.forChannel(roomId).then((m) => { if (!stale()) this.cheers = m; });
+    cheerCache.forChannel(roomId).then((m) => { if (!stale()) { this.cheers = m; this.redrawCheers(); } });
     let sevenSetId = null;
     const loads = [];
     for (const p of providers) {
@@ -689,6 +691,11 @@ export class Chat {
 
   /** Builds one message: badges, name (colour or 7TV paint), then text with emotes. */
   messageNode(ev) {
+    if (ev.login && ev.color) {
+      this.nameColors.delete(ev.login);
+      this.nameColors.set(ev.login, ev.color);
+      if (this.nameColors.size > 500) this.nameColors.delete(this.nameColors.keys().next().value);
+    }
     if (ev.roomId && ev.roomId !== this.roomId) this.loadRoom(ev.roomId);
     const badges = [];
     for (const key of parseBadgesTag(ev.badges)) { const b = lookupBadge(this.badges, key); if (b) badges.push(b); }
@@ -700,12 +707,7 @@ export class Chat {
     const me = state.auth.user;
     const index = me && ev.userId && String(ev.userId) === String(me.id) ? this.lookup() : this.index;
     const meta = ev.meta || {};
-    let parts = tokenize(ev.text, ev.emotes, index, { userId: ev.userId, animated: this.prefs.animated });
-    if (meta.bits) {
-      parts = cheerParts(parts, this.cheers, { animated: this.prefs.animated });
-      for (const p of parts) if (p.t === 'cheer' && p.color) p.color = readableOn(p.color, chatBg());
-    }
-    text.append(renderParts(parts));
+    text.append(this.textParts(ev, index));
     const cls = ['chat-msg'];
     if (ev.action) cls.push('action');
     if (meta.highlighted) cls.push('hl-msg');
@@ -713,24 +715,52 @@ export class Chat {
     if (meta.giant) cls.push('giant-emote');
     if (meta.animated) cls.push('anim-msg', `anim-${String(meta.animated).replace(/[^a-z0-9-]/gi, '').toLowerCase()}`);
     if (meta.paid) cls.push('paid-msg');
+    if (meta.bits) cls.push('cheer-msg');
     const node = el('div', { class: cls.join(' '), dataset: { id: ev.id, uid: ev.userId, login: ev.login || '', text: ev.text || '' } });
     if (meta.reply) {
       const r = meta.reply;
       node.dataset.replyId = r.id;
       node.append(el('div', { class: 'chat-reply', title: r.text, onclick: (e) => { e.stopPropagation(); if (!this.revealMessage(r.id)) toast('That message isn\'t in chat any more', 2000); } },
-        el('span', { class: 'chat-reply-arrow', 'aria-hidden': 'true' }, '↪ '), `Replying to @${r.name}: `, el('span', { class: 'chat-reply-text' }, r.text)));
+        el('span', { class: 'chat-reply-arrow', 'aria-hidden': 'true' }, '↪ '), 'Replying to ',
+        el('span', { class: 'chat-at', style: this.nameColors.get(r.login) ? `color:${readableOn(this.nameColors.get(r.login), chatBg())}` : '' }, `@${r.name}`), ': ',
+        el('span', { class: 'chat-reply-text' }, r.text)));
     }
     const labels = [];
     if (meta.first) labels.push('First message');
     if (meta.highlighted) labels.push('Highlighted');
     if (meta.reward) labels.push('Channel points reward');
-    if (meta.bits) labels.push(`Cheered ${meta.bits.toLocaleString('en-US')} bits`);
     if (meta.paid) labels.push(`Hype Chat · ${meta.paid}`);
     if (meta.sourceRoomId) labels.push('From a shared chat');
     if (labels.length) node.append(el('div', { class: 'chat-label' }, labels.join(' · ')));
     if (meta.sourceRoomId) this.labelSource(node.lastChild, meta.sourceRoomId);
     node.append(renderBadges(badges) || '', nick, ev.action ? ' ' : ': ', text);
+    if (meta.bits) node.cheerEv = ev; // redrawn when the cheermotes arrive
     return node;
+  }
+
+  /** A message's text with its emotes, and its cheers when it carries bits. */
+  textParts(ev, index) {
+    let parts = tokenize(ev.text, ev.emotes, index, { userId: ev.userId, animated: this.prefs.animated });
+    // @name in the chatter's colour (when they've talked here), clamped for the theme like names.
+    const bg = chatBg();
+    const me = state.auth.user;
+    parts = atParts(parts, (login) => { const c = this.nameColors.get(login); return c ? readableOn(c, bg) : ''; }, me && me.login);
+    if (ev.meta && ev.meta.bits) {
+      parts = cheerParts(parts, this.cheers, { animated: this.prefs.animated });
+      for (const p of parts) if (p.t === 'cheer' && p.color) p.color = readableOn(p.color, chatBg());
+    }
+    return renderParts(parts);
+  }
+
+  /** The cheermotes arrived: cheers already drawn as plain text get their images. */
+  redrawCheers() {
+    if (!this.cheers || !this.cheers.size) return;
+    for (const item of [...this.log.items, ...this.queue]) {
+      const ev = item.node.cheerEv;
+      const text = ev && item.node.querySelector(':scope > .chat-text');
+      if (!text || item.node.classList.contains('cleared') || text.querySelector('.cheer')) continue;
+      text.replaceChildren(this.textParts(ev, this.index));
+    }
   }
 
   /** "From a shared chat" → "From <channel>'s chat" once the room's name is known (Helix, cached). */

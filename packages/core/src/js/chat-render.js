@@ -22,6 +22,14 @@ export function renderParts(parts) {
   const frag = document.createDocumentFragment();
   for (const p of parts) {
     if (p.t === 'text') { frag.append(p.s); continue; }
+    if (p.t === 'at') {
+      const a = document.createElement('span');
+      a.className = `chat-at${p.me ? ' me' : ''}`;
+      a.textContent = p.name;
+      if (p.color && !p.me) a.style.color = p.color;
+      frag.append(a);
+      continue;
+    }
     if (p.t === 'cheer') {
       // A cheermote and its amount, in the tier's colour (chat-cheers.js).
       const c = document.createElement('span');

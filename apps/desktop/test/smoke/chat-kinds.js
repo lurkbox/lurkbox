@@ -92,12 +92,14 @@ app.on('browser-window-created', (_e, win) => {
         first: has('.chat-msg.first-msg .chat-label'),
         resub: has('.chat-card.card-sub .chat-card-body'),
         highlighted: has('.chat-msg.hl-msg'),
-        cheer: "[...document.querySelectorAll('#chat .chat-label')].some((n) => /Cheered 100 bits/.test(n.textContent) && n.parentNode.querySelector('.cheer img.emote[data-provider=cheer]') && n.parentNode.querySelector('.cheer-amt').textContent === '100')",
+        cheer: "[...document.querySelectorAll('#chat .chat-msg.cheer-msg .cheer')].some((c) => c.querySelector('img.emote[data-provider=cheer]') && c.querySelector('.cheer-amt').textContent === '100')",
+        at: has('.chat-msg.mention .chat-at.me'),
         raid: has('.chat-card.card-raid'),
       };
       for (const [k, code] of Object.entries(kinds)) { await waitFor(`a ${k} message`, code, 90000); log(k); }
       log(`seen: ${Object.keys(kinds).join(', ')}`);
       await shot('kinds');
+      if (SHOTS) { await js("document.querySelector('#chat .chat-msg.cheer-msg').scrollIntoView({ block: 'center' }); true"); await sleep(400); await shot('cheer'); await js('window.__lurkbox.player.chat.jumpToLatest(); true'); }
       // The reply line names the parent and, chosen, reaches it (still in the list) without a toast.
       const parentId = await js("document.querySelector('#chat .chat-msg[data-reply-id]').dataset.replyId");
       if (!(await js(`!!document.querySelector('#chat .chat-msg[data-id="${parentId}"]')`))) throw new Error('the reply\'s parent is not in the list');
@@ -143,6 +145,7 @@ app.on('browser-window-created', (_e, win) => {
       await shot('done');
       finish(0, 'reply, watch streak, mention (+ @ list), announcement, first message, resub, highlight, cheer and raid shown; Reply sends a Twitch reply; Add to quick chat saves for the channel; a timeout greys out messages');
     } catch (e) {
+      console.log('[chat-kinds] cheers:', await js("JSON.stringify([...document.querySelectorAll('#chat .chat-label')].filter((n) => /Cheered/.test(n.textContent)).map((n) => n.parentNode.innerHTML.slice(0, 600)))").catch((x) => String(x)));
       console.log('[chat-kinds] cleared:', await js("window.__cleared ? JSON.stringify(window.__cleared.map((n) => [n.className, n.textContent.slice(0, 60), n.isConnected])) + ' sys:' + JSON.stringify([...document.querySelectorAll('#chat .chat-msg.system')].map((n) => n.textContent).slice(-3)) : 'none'").catch((x) => String(x)));
       console.log('[chat-kinds] modal:', await js("(document.querySelector('.modal') || {}).outerHTML || 'none'").catch(() => '?'));
       await shot('FAILED').catch(() => {});
