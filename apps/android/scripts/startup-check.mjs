@@ -137,8 +137,9 @@ if (failed) {
   console.error(`\nFAIL: ${failed}`);
   const errors = uncaught();
   if (errors.length) console.error(`\nWebView errors:\n${errors.join('\n')}`);
-  const tail = adbTry('logcat', '-d', '-t', '150');
-  console.error(`\nlogcat (last lines):\n${tail || '(empty)'}`);
+  const crash = adbTry('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:I', 'ActivityTaskManager:I', 'Lurkbox:*', 'Capacitor:*', 'Capacitor/Plugin:*', 'chromium:*');
+  console.error(`\nlogcat (app, activities, crashes):\n${crash.split('\n').slice(-80).join('\n') || '(empty)'}`);
+  if (shot) { try { fs.writeFileSync(shot.replace(/\.png$/, '') + '-logcat.txt', adbTry('logcat', '-d')); } catch {} }
   process.exit(1);
 }
 console.log('\nPASS: Lurkbox started on Android');

@@ -233,7 +233,9 @@ jobs:
         if: always()
         with:
           name: Android-startup-screenshot
-          path: android-startup.png
+          path: |
+            android-startup.png
+            android-startup-logcat.txt
           if-no-files-found: ignore
           retention-days: 7
 
