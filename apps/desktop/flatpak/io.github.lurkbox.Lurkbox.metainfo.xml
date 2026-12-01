@@ -82,6 +82,9 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.2" date="2026-12-01">
+      <description><p>Android: go-live notifications for the channels you follow with the bell on, opened with a tap, with a per-channel mute.</p></description>
+    </release>
     <release version="0.3.1" date="2026-12-01">
       <description><p>Fixes the Android app's blank screen at startup. Chat: replies, mentions, announcement and sub cards, cheermotes, timeouts, Jump to latest, and adding a message to quick chat.</p></description>
     </release>
