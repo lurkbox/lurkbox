@@ -239,3 +239,14 @@ test('settings: checkUpdates on by default; updateNotified only takes a version'
   assert.equal(sanitizeSettings({ updateNotified: '0.2.0' }).updateNotified, '0.2.0');
   assert.equal(sanitizeSettings({ updateNotified: '<img>' }).updateNotified, '');
 });
+
+test('the checker never calls its timers as methods (a WebView\'s setTimeout throws "Illegal invocation")', () => {
+  // Like a browser: these refuse any `this` but none/global.
+  const strict = (ret) => function (fn) { if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation'); return ret; };
+  const c = new UpdateChecker({
+    hop: async () => { throw new Error('offline'); }, current: '0.1.0', install: 'apk', cache: { get: () => null, set: () => {} },
+    setTimeout: strict(1), setInterval: strict(2), clearInterval: strict(undefined),
+  });
+  assert.doesNotThrow(() => c.start());
+  assert.doesNotThrow(() => c.shutdown());
+});

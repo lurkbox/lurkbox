@@ -195,7 +195,12 @@ export function updateState({ current, enabled, install, release, checkedAt, che
  */
 export class UpdateChecker {
   constructor({ hop, current, install = 'manual', cache, enabled = () => true, now = () => Date.now(), log = () => {}, onChange = () => {}, setInterval: every = setInterval, clearInterval: stop = clearInterval, setTimeout: later = setTimeout, startDelay = 10000, userAgent = 'Lurkbox-updater' }) {
-    Object.assign(this, { hop, current, install, cache, enabled, now, log, onChange, every, stop, later, startDelay, userAgent });
+    // The timers are wrapped, never stored bare: called as this.later(), a browser's own setTimeout throws "Illegal
+    // invocation" (it needs window as this). Node doesn't mind, so only the Android app (a WebView) broke at startup.
+    Object.assign(this, {
+      hop, current, install, cache, enabled, now, log, onChange, startDelay, userAgent,
+      every: (fn, ms) => every(fn, ms), stop: (h) => stop(h), later: (fn, ms) => later(fn, ms),
+    });
     const c = sanitizeCache(cache.get());
     this.release = c ? c.release : null;
     this.checkedAt = c ? c.checkedAt : 0;

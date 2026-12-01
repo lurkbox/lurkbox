@@ -185,3 +185,11 @@ test('demo mode: GQL-shaped answers, a bet lands in the totals and in self, vote
   t += 300000; // the window ends: locked
   assert.equal(parsePredictionsPolls(demo.answer('pixelmoth'), t).prediction.status, 'locked');
 });
+
+test('the watcher never calls its timers as methods (a WebView\'s setTimeout throws "Illegal invocation")', async () => {
+  const strict = (ret) => function () { if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation'); return ret; };
+  const w = new PredictionsWatcher({ query: async () => answer(), setTimeout: strict(1), clearTimeout: strict(undefined) });
+  w.watch('chan');
+  await w.running;
+  w.watch(null);
+});

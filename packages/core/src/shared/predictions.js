@@ -129,7 +129,8 @@ export function parsePredictionsPolls(json, now = Date.now()) {
  */
 export class PredictionsWatcher {
   constructor({ query, onState = () => {}, log = () => {}, now = () => Date.now(), setTimeout: later = setTimeout, clearTimeout: cancel = clearTimeout, fastMs = 3000, slowMs = 15000, errorMs = 30000 }) {
-    Object.assign(this, { query, onState, log, now, later, cancel, fastMs, slowMs, errorMs });
+    // Wrapped: a browser's setTimeout called as this.later() throws "Illegal invocation".
+    Object.assign(this, { query, onState, log, now, fastMs, slowMs, errorMs, later: (fn, ms) => later(fn, ms), cancel: (h) => cancel(h) });
     this.login = null;
     this.timer = null;
     this.last = '';
