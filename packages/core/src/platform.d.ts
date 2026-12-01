@@ -201,6 +201,14 @@ export interface UpdateState {
   note: string | null;
 }
 
+/** Go-live notifications: supported (not on a TV), on or off, the system permission, and the channels muted here. */
+export interface GoLiveState {
+  supported: boolean;
+  enabled: boolean;
+  permission: 'granted' | 'denied';
+  muted: { id: string; login: string; name: string }[];
+}
+
 export interface LurkboxPlatform {
   // ---- app and window ----
 
@@ -432,12 +440,21 @@ export interface LurkboxPlatform {
   /** Optional. Opens the channel's twitch.tv page in the in-app TV window (controller navigation, B closes); resolves when it closes. */
   openChannelPage?(login: string): Promise<boolean>;
 
-  // ---- open requests (desktop: from the Decky plugin's go-live toasts) ----
+  // ---- open requests (desktop: from the Decky plugin's go-live toasts; Android: a tapped go-live notification) ----
 
   /** The page is ready for open requests; resolves one that arrived before it was ready, or null. */
   openReady(): Promise<{ channel: string; name: string } | null>;
   /** Open this channel now. */
   onOpenChannel(cb: (req: { channel: string; name: string }) => void): Unsubscribe;
+
+  // ---- go-live notifications (Android phones and tablets; the desktop has the Decky plugin's toasts) ----
+
+  /** Optional. Notifications for followed channels with Twitch's bell on, checked about every 15 minutes. */
+  goLiveStatus?(): Promise<GoLiveState>;
+  /** Optional. Turns them on (asking for the notification permission first) or off; the new state. */
+  goLiveSet?(enabled: boolean): Promise<GoLiveState>;
+  /** Optional. Notifications for a channel muted from its notification again; the new state. */
+  goLiveUnmute?(id: string): Promise<GoLiveState>;
 
   // ---- update notifications (GitHub releases; see UpdateState) ----
 

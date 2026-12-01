@@ -45,6 +45,15 @@
 
         </activity>
 
+        <!-- Go-live notifications (GoLive.java): the periodic check, and a notification's Mute button. -->
+        <service
+            android:name=".GoLiveJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <receiver
+            android:name=".GoLiveMuteReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -62,4 +71,10 @@
     <!-- Update notifications: the downloaded, checksum-verified release APK opens in the system installer
          (Settings → About → Install; UpdateInstaller.java). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Go-live notifications: posting them (asked when the setting is turned on, Android 13+), and keeping the
+         periodic check scheduled across restarts (JobInfo.setPersisted). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The check only runs with a network (a JobScheduler connectivity constraint needs this). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>

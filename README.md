@@ -136,6 +136,7 @@ Lurkbox is one codebase for several platforms, organised as npm workspaces:
 One Android app for Android TV / Google TV, tablets and phones is in `apps/android` (Capacitor, the same core). It's early and not yet tested on real devices: phone (device-code) sign-in, Helix, and live, VOD and clip playback with the direct engine. On a TV the remote's D-pad or a game controller drives the TV layout; on a touchscreen without a controller the layout follows the screen (Settings → Layout: Auto, TV, Tablet, Phone):
 
 - **Phone:** a bottom tab bar and a top app bar with your avatar; in portrait the video sits on top with the chat below it, held sideways the video fills the screen and the chat swipes in from the right. Pop-overs are bottom sheets.
+- **Go-live notifications** (phones and tablets): for the channels you follow with the bell on at Twitch, checked about every 15 minutes (no server). Tap one to watch; its Mute button silences that channel. Settings → General.
 - **Tablet:** the rail (icons only when narrow), the chat beside the video in landscape and below it in portrait.
 - **Touch:** tap to select, long-press a live card for its channel page (or a recent search to delete it), swipe between a channel's tabs, pull a list down to refresh, double tap the left or right half of a video or clip to seek 10 s, drag the seek bar, swipe down to close the player. Typing uses the phone's own keyboard. Android's Back button or gesture is B everywhere.
 

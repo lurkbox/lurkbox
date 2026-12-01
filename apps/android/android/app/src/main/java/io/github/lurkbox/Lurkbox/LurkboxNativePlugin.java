@@ -7,7 +7,11 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import android.os.Build;
 import java.io.File;
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
@@ -23,7 +27,9 @@ import java.util.Map;
 import org.json.JSONObject;
 
 /** The app's own native helpers for the Android platform layer (apps/android/src/platform-android.js). */
-@CapacitorPlugin(name = "LurkboxNative")
+@CapacitorPlugin(name = "LurkboxNative", permissions = {
+    @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }),
+})
 public class LurkboxNativePlugin extends Plugin {
     private static final String TAG = "Lurkbox";
     private static final long MAX_LOG = 2 * 1024 * 1024;
@@ -57,6 +63,75 @@ public class LurkboxNativePlugin extends Plugin {
     static void emit(String event, JSObject data) {
         LurkboxNativePlugin p = instance;
         if (p != null) p.notifyListeners(event, data);
+    }
+
+    /** Emits the event only when the page listens for it; false when nobody would hear it. */
+    static boolean emitIfListening(String event, JSObject data) {
+        LurkboxNativePlugin p = instance;
+        if (p == null || !p.hasListeners(event)) return false;
+        p.notifyListeners(event, data);
+        return true;
+    }
+
+    /** A channel to open that arrived before the page listened (a tapped go-live notification): { channel, name } or {}. */
+    @PluginMethod
+    public void takeOpenRequest(PluginCall call) {
+        JSObject r = MainActivity.takePendingOpen();
+        call.resolve(r == null ? new JSObject() : r);
+    }
+
+    // ---- go-live notifications (GoLive.java) ----
+
+    private JSObject goLiveState() {
+        JSObject r = new JSObject();
+        r.put("supported", GoLive.supported(getContext()));
+        r.put("enabled", GoLive.enabled(getContext()));
+        r.put("permission", GoLive.permission(getContext()));
+        r.put("muted", GoLive.muted(getContext()));
+        return r;
+    }
+
+    /** { supported, enabled, permission: 'granted' | 'denied', muted: [{ id, login, name }] } */
+    @PluginMethod
+    public void goLiveStatus(PluginCall call) { call.resolve(goLiveState()); }
+
+    /** { enabled }: turns the periodic check on (asking for the notification permission first, Android 13+) or off. */
+    @PluginMethod
+    public void goLiveSet(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        if (on && !GoLive.supported(getContext())) { call.resolve(goLiveState()); return; }
+        if (on && Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "goLivePermission");
+            return;
+        }
+        enableGoLive(on);
+        call.resolve(goLiveState());
+    }
+
+    @PermissionCallback
+    private void goLivePermission(PluginCall call) {
+        if (getPermissionState("notifications") == PermissionState.GRANTED) enableGoLive(true);
+        call.resolve(goLiveState());
+    }
+
+    private void enableGoLive(boolean on) {
+        if (!GoLive.setEnabled(getContext(), on) || !on) return;
+        // The first check now: it only records what is already live, so turning it on doesn't announce those.
+        String token;
+        try { token = WebCookies.authToken(); } catch (Exception e) { token = null; }
+        final String t = token;
+        new Thread(() -> {
+            String r;
+            try { r = GoLive.check(getContext(), t); } catch (Exception e) { r = "failed: " + e.getMessage(); }
+            Log.i(TAG, "[go-live] " + r);
+        }).start();
+    }
+
+    /** { id }: go-live notifications for that channel again. */
+    @PluginMethod
+    public void goLiveUnmute(PluginCall call) {
+        GoLive.mute(getContext(), call.getString("id", ""), null, null, false);
+        call.resolve(goLiveState());
     }
 
     /** Whether this device has picture-in-picture for the app (a phone or tablet on Android 8+, never a TV). */
