@@ -46,6 +46,29 @@ export async function addPhrase(scope, channel) {
   return true;
 }
 
+/**
+ * A chat message → a quick-chat phrase: asks "All channels" or "This channel only" (when there is a channel), then
+ * saves it (trimmed to the phrase limit; a phrase already in that list isn't added twice).
+ */
+export function addMessageToQuickChat(text, channel) {
+  const phrase = Array.from(String(text || '').trim()).slice(0, MAX_PHRASE_LENGTH).join('');
+  if (!phrase) return;
+  const save = async (scope) => {
+    const list = phraseList(quickChatSetting(), scope, channel && channel.id);
+    if (list.includes(phrase)) { toast('That phrase is already in quick chat', 2000); return; }
+    if (list.length >= MAX_PHRASES) { toast(`At most ${MAX_PHRASES} phrases per list`, 2500, 'warn'); return; }
+    await savePhraseEdit(scope, channel, (l) => listOps.add(l, phrase));
+    toast(scope === 'global' ? 'Added to quick chat for all channels' : `Added to quick chat for ${channel.name || channel.login}`, 2500, 'ok');
+  };
+  if (!channel) { save('global'); return; }
+  pickFromList({
+    title: 'Add to quick chat',
+    items: [{ value: 'channel', label: `${channel.name || channel.login} only` }, { value: 'global', label: 'All channels' }],
+    current: 'channel',
+    onPick: (v) => { save(v); },
+  });
+}
+
 export async function editPhrase(scope, channel, index) {
   const list = phraseList(quickChatSetting(), scope, channel && channel.id);
   if (index < 0 || index >= list.length) return false;

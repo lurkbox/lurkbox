@@ -24,7 +24,7 @@ export function cleanMessage(text) {
  * The Helix request for one message, or { error } when it can't be sent as it is.
  * Returns { path: '/chat/messages', method: 'POST', body: { broadcaster_id, sender_id, message } }.
  */
-export function buildSendRequest({ broadcasterId, senderId, message }) {
+export function buildSendRequest({ broadcasterId, senderId, message, replyTo = null }) {
   const text = cleanMessage(message);
   if (!text) return { error: 'empty' };
   if (chatLength(text) > MAX_CHAT_LENGTH) return { error: 'too-long' };
@@ -32,7 +32,9 @@ export function buildSendRequest({ broadcasterId, senderId, message }) {
   const s = String(senderId || '');
   if (!/^\d+$/.test(b)) return { error: 'no-channel' };
   if (!/^\d+$/.test(s)) return { error: 'not-signed-in' };
-  return { path: '/chat/messages', method: 'POST', body: { broadcaster_id: b, sender_id: s, message: text } };
+  const body = { broadcaster_id: b, sender_id: s, message: text };
+  if (replyTo && /^[A-Za-z0-9-]{8,64}$/.test(String(replyTo))) body.reply_parent_message_id = String(replyTo);
+  return { path: '/chat/messages', method: 'POST', body };
 }
 
 /** Readable text for Helix's drop_reason codes (Twitch's own message is used when it sends one). */

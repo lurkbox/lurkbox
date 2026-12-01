@@ -81,9 +81,14 @@ app.on('browser-window-created', (_e, win) => {
       await js(PAD);
       await sleep(400);
       await waitFor('Following', "document.querySelectorAll('[data-view=following] .grid .card').length >= 5");
-      await js("document.querySelector('[data-view=following] .grid-live .card').focus(); true");
-      await press('A');
-      await waitFor('the player', "!document.getElementById('player-screen').hidden");
+      // A on the first live card (once more if a busy machine dropped the press).
+      const playerOpen = "!document.getElementById('player-screen').hidden";
+      for (let i = 0; i < 3 && !(await js(playerOpen)); i++) {
+        await js("document.querySelector('[data-view=following] .grid-live .card').focus(); true");
+        await press('A');
+        await waitFor('the player', playerOpen, 8000).catch(() => null);
+      }
+      await waitFor('the player', playerOpen);
       await waitFor('a full chat list', `${count} >= 10 && ${LIST}.scrollHeight > ${LIST}.clientHeight + 200`, 40000);
       // Following: new messages keep it at the bottom, no button.
       const n0 = await js(count);
@@ -121,7 +126,7 @@ app.on('browser-window-created', (_e, win) => {
       await waitFor('the button before the raid', jumpShown, 15000);
       const target = (await js('window.__lurkbox.player.current.login')) === 'pixelmoth' ? 'mossykeyboard' : 'pixelmoth';
       await js(`window.__lurkbox.player.followRaid({ to_broadcaster_user_login: '${target}', to_broadcaster_user_name: '${target}', to_broadcaster_user_id: '' }); true`);
-      await waitFor('the raided chat', `document.querySelector('#chat .chat-title').textContent.endsWith('${target}')`, 15000);
+      await waitFor('the raided chat', `document.querySelector('#chat .chat-title-text').textContent.endsWith('${target}')`, 15000);
       await waitFor('messages in the raided chat', `${count} >= 8`, 30000);
       if (await js(jumpShown)) throw new Error('the button carried over into the raided channel');
       if (!(await js(atBottom))) throw new Error('the raided chat did not start at the newest message');

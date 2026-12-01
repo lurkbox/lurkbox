@@ -82,6 +82,10 @@ jobs:
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
         run: xvfb-run -a npm run test:chat-jump
+      - name: Chat message kinds, replies, mentions and quick chat in demo mode (offline)
+        env:
+          ELECTRON_DISABLE_SANDBOX: "1"
+        run: xvfb-run -a npm run test:chat-kinds
       - name: Channel pages in demo mode (offline)
         env:
           ELECTRON_DISABLE_SANDBOX: "1"

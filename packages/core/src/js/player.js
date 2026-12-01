@@ -41,8 +41,9 @@ function vlog(line) {
 import { Chat, promptChatSignIn } from './chat.js';
 import { ChatSending } from './chat-sending.js';
 import { openUserCard } from './social-ui.js';
+import { unreadMentions } from './mentions.js';
 import { sendAuthState } from './chat-send.js';
-import { setQuickChatChannel } from './quick-chat.js';
+import { setQuickChatChannel, addMessageToQuickChat } from './quick-chat.js';
 import { takeDraft } from './emote-browser.js';
 import { RaidCountdown } from './raid.js';
 import { DirectEngine, EVENTS as DIRECT_EVENTS } from './direct-engine.js';
@@ -122,7 +123,15 @@ export class Player {
     this.cpop = this.sending.cpop;
     this.userEmotes = this.sending.userEmotes;
     // A name in chat (clicked, or a line picked with Up from the message box and A): the user card.
-    this.chat.onUser = (u) => openUserCard(u, { openChannel: (x) => { this.nav.closePlayer(); this.nav.openChannel({ login: x.login, id: x.id, name: x.name }); } });
+    // From a message also: Reply (the composer, as a Twitch reply) and Add to quick chat (all channels or this one).
+    this.chat.onOpenChannel = (login) => this.openLive({ login, name: login });
+    this.chat.onUser = (u, message) => openUserCard(u, {
+      openChannel: (x) => { this.nav.closePlayer(); this.nav.openChannel({ login: x.login, id: x.id, name: x.name }); },
+      message,
+      onReply: (r) => { if (this.linePick) this.endLinePick({ toComposer: false }); this.composer.setReply(r); this.openComposer(); },
+      onQuickChat: (text) => addMessageToQuickChat(text, this.current && this.current.kind === 'live' && (this.current.userId || this.chat.roomId)
+        ? { id: String(this.current.userId || this.chat.roomId), login: this.current.login, name: this.current.name } : null),
+    });
     this.linePick = null; // the chat line picked with the D-pad (from the message box), or null
     this.embed = null;
     this.current = null; // { kind: 'live'|'video', login, name, userId, stream, videoId, title }
@@ -1489,6 +1498,7 @@ export class Player {
     const engine = button('', () => this.switchEngine(), { class: 'po-item', dataset: { focusKey: 'pop-engine' } });
     const sleep = button('', () => this.pickSleepTimer(), { class: 'po-item', dataset: { focusKey: 'pop-sleep' } });
     const mini = state.info.miniPlayer && window.lurkbox.setMiniPlayer ? button([icon('mini', 'po-item-icon'), el('span', {}, 'Mini player')], () => { this.pop.close({ returnFocus: false }); this.setMini(true); }, { class: 'po-item', dataset: { focusKey: 'pop-mini' } }) : null;
+    const mentions = button([icon('at', 'po-item-icon'), el('span', {}, 'Mentions')], () => { this.pop.close({ returnFocus: false }); this.chat.openMentions(); }, { class: 'po-item', dataset: { focusKey: 'pop-mentions' } });
     const shot = window.lurkbox.saveScreenshot ? button([icon('camera', 'po-item-icon'), el('span', {}, 'Save a screenshot')], () => this.saveScreenshot(), { class: 'po-item', hidden: true, dataset: { focusKey: 'pop-shot' } }) : null;
     // "Resume multi-view": shown once the last set (per account) turns out to have two or more channels live.
     const resume = !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Resume multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.resumeMulti(); }, { class: 'po-item', hidden: true, dataset: { focusKey: 'pop-multi-resume' } }) : null;
@@ -1525,6 +1535,7 @@ export class Player {
       mini,
       sleep,
       shot,
+      mentions,
     ];
     const update = () => {
       const cur = this.current;
@@ -1544,6 +1555,9 @@ export class Player {
       const left = this.sleepLeftMin();
       sleep.replaceChildren(icon('sleep', 'po-item-icon'), el('span', {}, left != null ? `Sleep timer: ${left} min left` : 'Sleep timer'));
       if (shot) shot.hidden = !direct; // the Twitch player's video is in its own frame
+      mentions.hidden = !state.auth.signedIn || state.settings.chatMentions === false;
+      const unread = state.auth.user ? unreadMentions(state.auth.user.id) : 0;
+      mentions.querySelector('span').textContent = unread ? `Mentions (${unread} new)` : 'Mentions';
     };
     update();
     return { title: 'More', body: el('div', { class: 'po-pop-body po-list' }, info, raid, extra, ...items.filter(Boolean)), initial: () => extra.querySelector('.focusable') || items[0], update };

@@ -4,7 +4,7 @@ import { CHAT_TOGGLES, chatSettingOn } from '../src/js/views/settings-chat.js';
 import { chatPrefs } from '../src/js/chat.js';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '../src/shared/settings.js';
 
-const KEYS = ['chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics'];
+const KEYS = ['chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatMentions'];
 
 test('chat settings: emotes, animation and 7TV cosmetics on by default; extensions off', () => {
   for (const k of KEYS) assert.equal(DEFAULT_SETTINGS[k], true, k);
