@@ -101,8 +101,7 @@ jobs:
       - name: Predictions and polls in demo mode (offline)
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
-        # Flaky on the hosted runners (the dialog's focus, the player start); one retry, tracked in the to-do list.
-        run: xvfb-run -a npm run test:predictions || xvfb-run -a npm run test:predictions
+        run: xvfb-run -a npm run test:predictions
       - name: VOD chat replay in demo mode (offline)
         env:
           ELECTRON_DISABLE_SANDBOX: "1"

@@ -129,6 +129,29 @@ export function mentionsYou(ev, me, words = []) {
   return terms.some((t) => new RegExp(`(^|[^\\p{L}\\p{N}_])@?${escapeRe(t)}($|[^\\p{L}\\p{N}_])`, 'iu').test(text));
 }
 
+/**
+ * Splits "@name" out of text parts as { t: 'at', name, login, color, me } (colorOf(login) → the chatter's colour or '').
+ * Pure; unit-tested.
+ */
+export function atParts(parts, colorOf, myLogin = '') {
+  const me = String(myLogin || '').toLowerCase();
+  const out = [];
+  const pushText = (s) => { if (!s) return; const prev = out[out.length - 1]; if (prev && prev.t === 'text') prev.s += s; else out.push({ t: 'text', s }); };
+  for (const p of parts) {
+    if (p.t !== 'text' || !p.s.includes('@')) { out.push(p); continue; }
+    let last = 0;
+    for (const m of p.s.matchAll(/(^|[^\w@])@([A-Za-z0-9_]{1,25})(?![\w])/g)) {
+      const start = m.index + m[1].length;
+      pushText(p.s.slice(last, start));
+      const login = m[2].toLowerCase();
+      out.push({ t: 'at', name: `@${m[2]}`, login, color: (colorOf && colorOf(login)) || '', me: !!me && login === me });
+      last = start + 1 + m[2].length;
+    }
+    pushText(p.s.slice(last));
+  }
+  return out;
+}
+
 /** Settings → Chat → highlight words: comma- or newline-separated, trimmed, at most 20 of up to 40 characters. */
 export function parseHighlightWords(s) {
   return [...new Set(String(s || '').split(/[,\n]/).map((w) => w.trim().slice(0, 40)).filter((w) => w.length >= 2))].slice(0, 20);

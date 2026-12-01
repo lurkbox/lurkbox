@@ -170,7 +170,10 @@ const face = (fill, extra = '') => `<circle cx="56" cy="60" r="44" fill="${fill}
 const dotEyes = '<circle cx="40" cy="54" r="6" fill="#041012"/><circle cx="72" cy="54" r="6" fill="#041012"/>';
 const happyEyes = '<path d="M32 56 q8 -10 16 0 M64 56 q8 -10 16 0" stroke="#041012" stroke-width="5" fill="none" stroke-linecap="round"/>';
 const smile = '<path d="M40 74 q16 14 32 0" stroke="#041012" stroke-width="5" fill="none" stroke-linecap="round"/>';
+// Cheer gems, one colour per bits tier (Twitch's 1 / 100 / 1000 / 5000 / 10000 colours).
+const gem = (c) => () => `<path d="M56 8 l40 34 l-40 62 l-40 -62 Z" fill="${c}" stroke="#041012" stroke-width="5" stroke-linejoin="round"/><path d="M16 42 h80 M56 8 l-14 34 l14 62 l14 -62 Z" fill="none" stroke="#041012" stroke-width="3" opacity="0.45"/><path d="M42 42 l14 -34 l14 34 Z" fill="#ffffff" opacity="0.35"/>`;
 const EMOTE_ART = {
+  cheer1: gem('#979797'), cheer100: gem('#9c3ee8'), cheer1000: gem('#1db2a5'), cheer5000: gem('#0099fe'), cheer10000: gem('#f43021'),
   lurkWave: () => face('#ffd3a8', `${dotEyes}${smile}<path d="M92 30 l8 -16 M100 40 l12 -8 M96 22 l2 -14" stroke="#ff8a66" stroke-width="5" stroke-linecap="round"/><ellipse cx="94" cy="50" rx="10" ry="13" fill="#ffd3a8" stroke="#041012" stroke-width="5"/>`),
   lurkCozy: () => face('#ffb38f', `${happyEyes}${smile}<circle cx="30" cy="70" r="7" fill="#ff6f61" opacity="0.6"/><circle cx="82" cy="70" r="7" fill="#ff6f61" opacity="0.6"/><path d="M14 92 q42 -18 84 0 v16 h-84 Z" fill="#3a8f9c" stroke="#041012" stroke-width="5"/>`),
   boxHype: () => `<rect x="10" y="18" width="92" height="70" rx="12" fill="#ff8a66" stroke="#041012" stroke-width="5"/><circle cx="40" cy="48" r="8" fill="#041012"/><circle cx="72" cy="48" r="8" fill="#041012"/><ellipse cx="56" cy="70" rx="14" ry="10" fill="#041012"/><path d="M8 8 l10 10 M104 8 l-10 10 M56 2 v12" stroke="#ffd3a8" stroke-width="6" stroke-linecap="round"/><rect x="34" y="88" width="44" height="16" rx="5" fill="#041012"/>`,

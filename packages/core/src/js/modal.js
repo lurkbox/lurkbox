@@ -50,7 +50,12 @@ export function openModal(opts) {
     },
   };
   stack.push(m);
-  requestAnimationFrame(() => focusFirst(box, opts.focus));
+  // Next frame normally; the timer covers a window that isn't drawing frames (hidden or unfocused under some
+  // compositors), where rAF waits and the focus would stay on whatever opened the dialog.
+  let focused = false;
+  const first = () => { if (focused || !box.isConnected) return; focused = true; if (!box.contains(document.activeElement)) focusFirst(box, opts.focus); };
+  requestAnimationFrame(first);
+  setTimeout(first, 100);
   return m;
 }
 

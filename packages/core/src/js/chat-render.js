@@ -22,6 +22,27 @@ export function renderParts(parts) {
   const frag = document.createDocumentFragment();
   for (const p of parts) {
     if (p.t === 'text') { frag.append(p.s); continue; }
+    if (p.t === 'at') {
+      const a = document.createElement('span');
+      a.className = `chat-at${p.me ? ' me' : ''}`;
+      a.textContent = p.name;
+      if (p.color && !p.me) a.style.color = p.color;
+      frag.append(a);
+      continue;
+    }
+    if (p.t === 'cheer') {
+      // A cheermote and its amount, in the tier's colour (chat-cheers.js).
+      const c = document.createElement('span');
+      c.className = 'cheer';
+      c.title = `${p.amount.toLocaleString('en-US')} bits`;
+      const n = document.createElement('span');
+      n.className = 'cheer-amt';
+      n.textContent = p.amount.toLocaleString('en-US');
+      if (p.color) n.style.color = p.color;
+      c.append(emoteImg(p.emote), n);
+      frag.append(c);
+      continue;
+    }
     const fx = (p.effects || []).map((x) => `fx-${x}`).join(' ');
     if (!p.overlays || !p.overlays.length) { frag.append(emoteImg(p.emote, fx)); continue; }
     const stack = document.createElement('span');
