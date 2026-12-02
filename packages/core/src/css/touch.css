@@ -261,3 +261,7 @@ body.layout-phone .pp-card .pp-bars, body.layout-phone .pp-card .pp-card-hint { 
 body.layout-phone .settings-tabs { top: -1rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; overflow: visible; margin: 0 0 0.8rem; padding: 0.4rem 0; }
 body.layout-phone .settings-tabs .btn.channel-tab { min-width: 0; padding: 0.45rem 0.25rem; justify-content: center; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.layout-tablet .settings-tabs { top: calc(-1.6rem - var(--sa-top)); }
+
+/* Twitch chat style on touch layouts: the frame takes the chat panel's box (player.js placeTwitchPanel sets it). */
+.twitch-chat-host.tc-panel.tc-placed { right: auto; bottom: auto; padding: 0; border: 0; box-sizing: border-box; }
+body.touch-ui.orient-portrait .twitch-chat-host.tc-panel.tc-placed { border-top: 1px solid var(--border); padding-bottom: var(--sa-bottom); }

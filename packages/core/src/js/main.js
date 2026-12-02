@@ -413,25 +413,38 @@ const isChannelPage = (e) => !!(e && String(e.view.id || '').startsWith('channel
 const refreshable = () => {
   const e = topEntry();
   if (!e || player.active || hasModal()) return false;
+  if (e.view.canRefresh) return e.view.canRefresh(); // Search: only with results
   return (stack.length === 1 && ['following', 'browse', 'categories'].includes(currentTop)) || isChannelPage(e);
 };
 function installTouchGestures() {
   bindTouchSwipe(content, {
     // Sideways scrollers (the tab strip on a phone, filter pills) keep their own swipes.
-    skip: (e) => !!(e.target.closest && e.target.closest('.channel-tabs, .pills, .po-row, input, .slider')),
+    skip: (e) => !!(e.target.closest && e.target.closest('.channel-tabs, .pills, .po-row, .cw-row, input, .slider')),
     onSwipe: (dir) => {
       const e = topEntry();
       const step = tabStepForSwipe(dir);
+      if (!step || !e || player.active || hasModal()) return;
       // A view with tabs (a channel page, Settings) steps through them.
-      if (!step || !e || !e.view.stepTab || !e.view.showTab || player.active || hasModal()) return;
-      e.view.stepTab(step > 0 ? 1 : -1);
+      if (e.view.stepTab && e.view.showTab) { e.view.stepTab(step > 0 ? 1 : -1); return; }
+      // A phone's top sections (Following, Browse, ...): the next or previous one of the bottom tab bar, no wrap.
+      if (isPhoneLayout() && stack.length === 1) {
+        const order = [...rail.querySelectorAll('.rail-items [data-view]')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.view);
+        const i = order.indexOf(currentTop);
+        const next = i >= 0 ? order[i + step] : null; // Whispers (from the avatar menu) isn't in the bar
+        if (next) nav.goTop(next);
+      }
     },
   });
   const pull = el('div', { id: 'pull-refresh', 'aria-hidden': 'true' }, el('span', { class: 'pull-refresh-icon' }, '\u21BB'));
   appEl.append(pull);
   bindPullToRefresh(content, pull, {
     enabled: refreshable,
-    onRefresh: () => { if (refreshable()) { nav.refresh(); toast('Refreshed', 1200); } },
+    onRefresh: () => {
+      if (!refreshable()) return;
+      const e = topEntry();
+      if (e.view.refreshNow) e.view.refreshNow(); else nav.refresh();
+      toast('Refreshed', 1200);
+    },
   });
 }
 

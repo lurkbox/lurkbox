@@ -20,6 +20,9 @@ export function searchView() {
     id: 'search',
     title: 'Search',
     destroy() { stopPoller(); },
+    /** Pull-to-refresh on a phone: the results again (the recent searches have nothing to refresh). */
+    canRefresh() { return !!poller; },
+    refreshNow() { if (poller) poller.tick(); },
     onAction(action) {
       const a = document.activeElement;
       if (action === X && a && a.classList.contains('search-recent') && this.forget) { this.forget(a); return true; }
