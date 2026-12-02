@@ -77,12 +77,15 @@ app.on('browser-window-created', (_e, win) => {
       const playerOpen = "!document.getElementById('player-screen').hidden && window.__lurkbox.player.current && window.__lurkbox.player.current.kind === 'live'";
       // A on the first live card (again if a busy machine dropped the press; the window gets the focus first, since
       // an unfocused Lurkbox ignores the controller, and the last try is the keyboard's Enter).
-      for (let i = 0; i < 4 && !(await js(playerOpen)); i++) {
+      // Retry only while no player opened at all: a press that lands in a slowly opening player does something else
+      // there (that once left a VOD playing instead of the live stream).
+      const anyPlayer = '!!(window.__lurkbox.player.active || window.__lurkbox.player.current)';
+      for (let i = 0; i < 4 && !(await js(anyPlayer)); i++) {
         wc.focus();
         await js("document.querySelector('[data-view=following] .grid-live .card').focus(); true");
         if (i < 3) await press('A');
         else { wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); }
-        await waitFor('the player', playerOpen, 8000).catch(() => null);
+        await waitFor('the player', anyPlayer, 8000).catch(() => null);
       }
       await waitFor('the player', playerOpen, 20000);
       const login = await js('window.__lurkbox.player.current.login');
@@ -152,7 +155,7 @@ app.on('browser-window-created', (_e, win) => {
       finish(0, `${login}: chip, card, dialog with live updates, a 500-point prediction (amount chooser, confirm), a poll vote and an extra vote with points, gone after the player closed`);
     } catch (e) {
       await shot('FAILED').catch(() => {});
-      const diag = await js("JSON.stringify({ active: window.__lurkbox.player.active, screenHidden: document.getElementById('player-screen').hidden, body: document.body.className, modal: (document.querySelector('#modal-root .modal') || {}).textContent, focus: document.activeElement && (document.activeElement.className + ' ' + (document.activeElement.textContent || '').slice(0, 40)), st: window.__lurkbox.player.pp && window.__lurkbox.player.pp.st, login: window.__lurkbox.player.current && window.__lurkbox.player.current.login, chip: document.querySelector('.pp-chip') && document.querySelector('.pp-chip').outerHTML.slice(0, 200) })").catch(() => '');
+      const diag = await js("JSON.stringify({ kind: window.__lurkbox.player.current && window.__lurkbox.player.current.kind, active: window.__lurkbox.player.active, screenHidden: document.getElementById('player-screen').hidden, body: document.body.className, modal: (document.querySelector('#modal-root .modal') || {}).textContent, focus: document.activeElement && (document.activeElement.className + ' ' + (document.activeElement.textContent || '').slice(0, 40)), st: window.__lurkbox.player.pp && window.__lurkbox.player.pp.st, login: window.__lurkbox.player.current && window.__lurkbox.player.current.login, chip: document.querySelector('.pp-chip') && document.querySelector('.pp-chip').outerHTML.slice(0, 200) })").catch(() => '');
       let lines = '';
       try { lines = fs.readFileSync(path.join(userData, 'lurkbox.log'), 'utf8').split('\n').filter((l) => /predictions|demo/.test(l)).slice(-8).join('\n'); } catch { /* none */ }
       finish(1, `${e.message}\n${String(diag).slice(0, 1500)}\n${lines}`);
