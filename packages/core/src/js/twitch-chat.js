@@ -94,6 +94,7 @@ export class TwitchChatFrame {
     this.panelHost.setAttribute('aria-hidden', this.panelShown ? 'false' : 'true');
     // The host zooms the frame for the TV in the panel and the large view only (the hidden one keeps a desktop layout).
     if (window.lurkbox.pointsMode) window.lurkbox.pointsMode(mode);
+    if (this.onMode) this.onMode(mode);
     if (mode === 'modal' && this.frame) this.frame.focus();
   }
 }

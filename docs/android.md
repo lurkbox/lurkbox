@@ -85,7 +85,7 @@ adb install -r apps/android/android/app/build/outputs/apk/debug/app-debug.apk
 
 1. Fixes from the first real-TV test (input doubling, focus, playback).
 2. Test the rewards view on a real phone and tablet (it opens Twitch's rewards popover by itself at a touch zoom).
-3. Touch layouts: test on a real phone and tablet (the screenshots use Chromium's touch emulation): the system keyboard over the chat composer with edge-to-edge (does `adjustResize` shrink the page, or does the composer need the IME inset?), the safe-area values on a notched phone, rotation while the player is open, and whether a Bluetooth controller switching the layout to TV mid-session feels right. Left out so far: Twitch chat style (the embedded chat frame) in the portrait and swipe-in chat layouts, a pull-to-refresh on Search results, and swipes between top sections.
+3. Touch layouts: test on a real phone and tablet (the screenshots use Chromium's touch emulation): the system keyboard over the chat composer with edge-to-edge (does `adjustResize` shrink the page, or does the composer need the IME inset?), the safe-area values on a notched phone, rotation while the player is open, and whether a Bluetooth controller switching the layout to TV mid-session feels right. Done since: Twitch chat style in the portrait and swipe-in chat layouts (the frame takes the chat panel's box, `placeTwitchPanel`), pull-to-refresh on Search results, and swipes between the phone's bottom tabs.
 4. ExoPlayer (Media3) behind the player interface only if hls.js stutters on TV hardware.
 
 # Android plan (the original design notes)

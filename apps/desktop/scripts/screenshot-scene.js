@@ -693,6 +693,13 @@ app.on('browser-window-created', (_e, win) => {
       // Tabs: Categories, by tap.
       await tap('#rail .rail-item[data-view=categories]');
       await waitFor('categories', "document.querySelectorAll('[data-view=categories] .card').length >= 6 && /Categories/.test(document.querySelector('.appbar-title').textContent)");
+      // A swipe moves between the bottom tabs: left to Search, right back to Categories.
+      await sleep(400);
+      await swipe(330, 600, 90, 610);
+      await waitFor('Search by a swipe', "!!document.querySelector('[data-view=search]')", 5000);
+      await sleep(400);
+      await swipe(90, 600, 330, 610);
+      await waitFor('Categories by a swipe', "!!document.querySelector('[data-view=categories]')", 5000);
     },
     async 'phone-channel'() {
       // A long-press on a live card opens its channel page; a left swipe goes to the next tab.

@@ -139,7 +139,7 @@ One Android app for Android TV / Google TV, tablets and phones is in `apps/andro
 - **Phone:** a bottom tab bar and a top app bar with your avatar; in portrait the video sits on top with the chat below it, held sideways the video fills the screen and the chat swipes in from the right. Pop-overs are bottom sheets.
 - **Go-live notifications** (phones and tablets): for the channels you follow with the bell on at Twitch, with the streamer's go-live message. Checked every few minutes, or instantly through Twitch's own notification feed (no Lurkbox server). Tap one to watch; its Mute button silences that channel. Settings → General.
 - **Tablet:** the rail (icons only when narrow), the chat beside the video in landscape and below it in portrait.
-- **Touch:** tap to select, long-press a live card for its channel page (or a recent search to delete it), swipe between a channel's tabs, pull a list down to refresh, double tap the left or right half of a video or clip to seek 10 s, drag the seek bar, swipe down to close the player. Typing uses the phone's own keyboard. Android's Back button or gesture is B everywhere.
+- **Touch:** tap to select, long-press a live card for its channel page (or a recent search to delete it), swipe between a channel's tabs, Settings' tabs or (on a phone) the bottom tabs, pull a list or Search's results down to refresh, double tap the left or right half of a video or clip to seek 10 s, drag the seek bar, swipe down to close the player. Typing uses the phone's own keyboard. Android's Back button or gesture is B everywhere.
 
 <p>
   <img src="docs/screenshots/phone-player.png" width="24%" alt="Phone, portrait: the live video on top with its controls, the chat filling the screen below it, and the message box at the bottom">

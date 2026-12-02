@@ -198,6 +198,10 @@ export class Player {
 
     // Channel points: Twitch's own chat page (hidden, or the chat panel in "Twitch chat" style).
     this.tchat = new TwitchChatFrame(this.screen);
+    // Touch layouts: Twitch chat style's panel goes where the chat panel is (placeTwitchPanel).
+    this.tchat.onMode = () => this.placeTwitchPanel();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.placeTwitchPanel()).observe(this.chatPanel);
+    window.addEventListener('resize', () => this.placeTwitchPanel());
     this.points = { signedIn: false, balance: null };
     this.pointsPanel = false;
     this.pointsOfferUntil = 0;
@@ -966,6 +970,7 @@ export class Player {
     const twitchStyle = state.settings.chatStyle === 'twitch';
     this.screen.classList.toggle('twitch-chat', !!(chatVisible && twitchStyle));
     if (!this.pointsPanel) this.tchat.setMode(chatVisible && twitchStyle && this.tchat.login ? 'panel' : 'hidden');
+    this.placeTwitchPanel();
     // Twitch chat style has its own input in Twitch's frame, so the composer is only in Lurkbox chat.
     this.composer.setVisible(!!(chatVisible && !twitchStyle && state.auth.signedIn));
     if (chatVisible && twitchStyle) {
@@ -975,6 +980,46 @@ export class Player {
       requestAnimationFrame(() => { const l = this.chatPanel.querySelector('.chat-list'); if (l) l.scrollTop = l.scrollHeight; });
     } else {
       this.chat.leave();
+    }
+  }
+
+  /**
+   * Touch layouts (portrait, or a phone held sideways): Twitch chat style's frame takes the chat panel's box, below the
+   * video in portrait or the panel swiped in from the right, instead of the TV's side panel. Elsewhere the CSS places it.
+   */
+  placeTwitchPanel() {
+    const body = document.body.classList;
+    const touch = isTouchLayout() && (body.contains('orient-portrait') || isPhoneLayout());
+    const twitch = this.screen.classList.contains('twitch-chat');
+    let placed = false;
+    for (const h of [this.tchat.host, this.tchat.panelHost]) {
+      const on = touch && twitch && h.classList.contains('tc-panel');
+      h.classList.toggle('tc-placed', on);
+      if (!on) { for (const p of ['top', 'left', 'width', 'height']) h.style.removeProperty(p); continue; }
+      const sr = this.screen.getBoundingClientRect();
+      const cr = this.chatPanel.getBoundingClientRect();
+      h.style.top = `${Math.round(cr.top - sr.top)}px`;
+      h.style.left = `${Math.round(cr.left - sr.left)}px`;
+      h.style.width = `${Math.round(cr.width)}px`;
+      h.style.height = `${Math.round(cr.height)}px`;
+      placed = true;
+    }
+    // The sideways panel slides in (a 180 ms transform): place it again once it has arrived.
+    if (placed && isPhoneLayout() && !body.contains('orient-portrait')) {
+      clearTimeout(this.placeTimer);
+      this.placeTimer = setTimeout(() => { this.placeTimer = null; this.placeTwitchPanelNow(); }, 220);
+    }
+  }
+
+  placeTwitchPanelNow() {
+    for (const h of [this.tchat.host, this.tchat.panelHost]) {
+      if (!h.classList.contains('tc-placed')) continue;
+      const sr = this.screen.getBoundingClientRect();
+      const cr = this.chatPanel.getBoundingClientRect();
+      h.style.top = `${Math.round(cr.top - sr.top)}px`;
+      h.style.left = `${Math.round(cr.left - sr.left)}px`;
+      h.style.width = `${Math.round(cr.width)}px`;
+      h.style.height = `${Math.round(cr.height)}px`;
     }
   }
 
