@@ -58,6 +58,29 @@ function uncaught() {
     .filter((l) => !KNOWN.some((re) => re.test(l)));
 }
 
+/**
+ * The app's page in WebView DevTools, found again on every call: the process, its DevTools socket, the adb forward
+ * and the target can change (a restarted process, a reloaded page), and a stale one only fails.
+ */
+let lastPid = '';
+async function findPage() {
+  const pid = adbTry('shell', 'pidof', APP_ID);
+  if (!pid) throw new Error('the app is not running');
+  if (lastPid && pid !== lastPid) console.log(`the app process changed: ${lastPid} → ${pid}`);
+  lastPid = pid;
+  const unix = adbTry('shell', 'cat', '/proc/net/unix');
+  const socket = (unix.match(new RegExp(`@(webview_devtools_remote_${pid})\\b`)) || [])[1];
+  if (!socket) throw new Error('no WebView DevTools socket yet');
+  adb('forward', `tcp:${PORT}`, `localabstract:${socket}`);
+  const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+  const page = list.find((t) => t.type === 'page' && /^https:\/\/localhost\//.test(t.url));
+  if (!page) throw new Error(`no app page among ${list.length} target(s)`);
+  return page;
+}
+
+/** evaluate() in the app's page as it is now. */
+const evalPage = async (expression) => evaluate((await findPage()).webSocketDebuggerUrl, expression);
+
 let failed = '';
 try {
   console.log(`installing ${apk}`);
@@ -68,23 +91,14 @@ try {
 
   const pid = await waitFor('the app process', () => adbTry('shell', 'pidof', APP_ID), 60_000);
   console.log(`running, pid ${pid}`);
-  const socket = await waitFor('WebView DevTools', () => {
-    const unix = adbTry('shell', 'cat', '/proc/net/unix');
-    return (unix.match(new RegExp(`@(webview_devtools_remote_${pid})\\b`)) || [])[1];
-  }, 60_000);
-  adb('forward', `tcp:${PORT}`, `localabstract:${socket}`);
-
-  const page = await waitFor('the app page', async () => {
-    const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-    return list.find((t) => t.type === 'page' && /^https:\/\/localhost\//.test(t.url));
-  }, 60_000);
+  const page = await waitFor('the app page', () => findPage(), 60_000);
   console.log(`page ${page.url}`);
 
   // Started: main.js ran up to buildRail() (the rail has entries) and a screen was drawn into #content.
   const state = await waitFor('the rail and a screen', async () => {
     const early = uncaught();
     if (early.length) return { error: early };
-    const s = await evaluate(page.webSocketDebuggerUrl, `({
+    const s = await evalPage(`({
       rail: document.querySelectorAll('#rail button, #rail [role="button"], #rail a').length,
       content: document.querySelector('#content') ? document.querySelector('#content').childElementCount : 0,
       modal: document.querySelector('#modal-root') ? document.querySelector('#modal-root').childElementCount : 0,
@@ -105,8 +119,8 @@ try {
 
   // Go-live notifications: turning them on (the install granted the permission) schedules the job, and a forced run
   // finishes cleanly without a twitch.tv sign-in.
-  console.log(`go-live before: ${JSON.stringify(await evaluate(page.webSocketDebuggerUrl, 'window.lurkbox.goLiveStatus ? window.lurkbox.goLiveStatus() : null'))}`);
-  const golive = await evaluate(page.webSocketDebuggerUrl, 'window.lurkbox.goLiveSet ? window.lurkbox.goLiveSet(true) : null');
+  console.log(`go-live before: ${JSON.stringify(await evalPage('window.lurkbox.goLiveStatus ? window.lurkbox.goLiveStatus() : null'))}`);
+  const golive = await evalPage('window.lurkbox.goLiveSet ? window.lurkbox.goLiveSet(true) : null');
   if (!golive || !golive.supported || !golive.enabled) throw new Error(`go-live notifications didn't turn on: ${JSON.stringify(golive)}`);
   console.log(`go-live: ${JSON.stringify(golive)}`);
   await sleep(3000); // the first check runs right away when turned on; only the forced job's line counts
@@ -122,13 +136,13 @@ try {
 
   // Instant mode: the foreground service starts (no sign-in in CI, so it waits) and stops again with the mode.
   adb('logcat', '-c');
-  const instant = await evaluate(page.webSocketDebuggerUrl, "window.lurkbox.goLiveSet(true, 'instant')");
+  const instant = await evalPage("window.lurkbox.goLiveSet(true, 'instant')");
   if (!instant || instant.mode !== 'instant') throw new Error(`instant mode didn't turn on: ${JSON.stringify(instant)}`);
   const svc = () => /GoLiveService/.test(adbTry('shell', 'dumpsys', 'activity', 'services', APP_ID));
   await waitFor('the instant go-live service', () => svc(), 20_000);
   const said = await waitFor('the instant service\'s first line', () => adbTry('logcat', '-d', '-s', 'Lurkbox:*').split('\n').filter((l) => l.includes('[go-live] instant:')).pop(), 20_000);
   console.log(`go-live instant: ${said.replace(/^.*\[go-live\]/, '[go-live]')}`);
-  await evaluate(page.webSocketDebuggerUrl, "window.lurkbox.goLiveSet(true, 'check')");
+  await evalPage("window.lurkbox.goLiveSet(true, 'check')");
   await waitFor('the instant service to stop', () => !svc(), 20_000);
   if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited');
   console.log('go-live instant: stopped with the mode');
@@ -136,7 +150,7 @@ try {
   // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
   adb('shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
   const opened = await waitFor('the channel from the notification', async () => {
-    const p = await evaluate(page.webSocketDebuggerUrl, '(() => { const p = window.__lurkbox.player; return p && p.current ? { active: !!p.active, login: p.current.login || null } : null; })()');
+    const p = await evalPage('(() => { const p = window.__lurkbox.player; return p && p.current ? { active: !!p.active, login: p.current.login || null } : null; })()');
     if (p && p.active && p.login === 'twitch') return p;
     throw new Error(JSON.stringify(p));
   }, 30_000);
