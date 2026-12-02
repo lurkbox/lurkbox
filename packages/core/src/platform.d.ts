@@ -206,6 +206,10 @@ export interface GoLiveState {
   supported: boolean;
   enabled: boolean;
   permission: 'granted' | 'denied';
+  /** check: every ~5 minutes (alarms); instant: a connection to Twitch's notification feed. */
+  mode: 'check' | 'instant';
+  /** Lurkbox runs unrestricted by battery saving, so background work isn't held back. */
+  unrestricted: boolean;
   muted: { id: string; login: string; name: string }[];
 }
 
@@ -449,10 +453,12 @@ export interface LurkboxPlatform {
 
   // ---- go-live notifications (Android phones and tablets; the desktop has the Decky plugin's toasts) ----
 
-  /** Optional. Notifications for followed channels with Twitch's bell on, checked about every 15 minutes. */
+  /** Optional. Notifications for followed channels with Twitch's bell on (checked every few minutes, or instantly). */
   goLiveStatus?(): Promise<GoLiveState>;
-  /** Optional. Turns them on (asking for the notification permission first) or off; the new state. */
-  goLiveSet?(enabled: boolean): Promise<GoLiveState>;
+  /** Optional. Turns them on (asking for the notification permission first) or off, and sets the mode; the new state. */
+  goLiveSet?(enabled: boolean, mode?: 'check' | 'instant'): Promise<GoLiveState>;
+  /** Optional. Opens Android's dialog to let Lurkbox run unrestricted by battery saving; the state (ask again later). */
+  goLiveAllowBackground?(): Promise<GoLiveState>;
   /** Optional. Notifications for a channel muted from its notification again; the new state. */
   goLiveUnmute?(id: string): Promise<GoLiveState>;
 

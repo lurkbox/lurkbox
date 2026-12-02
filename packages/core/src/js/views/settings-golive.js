@@ -1,5 +1,5 @@
 // Settings → General: go-live notifications (Android phones and tablets; window.lurkbox.goLive*). The state lives in
-// the host (the periodic check and the muted channels), so the rows are filled in once it has answered.
+// the host (the alarms, the instant connection, the muted channels), so the rows are filled in once it has answered.
 import { el, button, toast } from '../ui.js';
 import { t } from '../i18n.js';
 import { pickFromList } from '../modal.js';
@@ -9,6 +9,7 @@ export function goLiveRows({ row }) {
   const lb = window.lurkbox;
   if (!lb.goLiveStatus) return null;
   const box = el('div', { class: 'setting-group golive-settings' });
+  const refocus = (key) => { const b = box.querySelector(`[data-setting="${key}"]`); if (b) b.focus(); };
   const draw = (st) => {
     if (!st || !st.supported) { box.replaceChildren(); return; }
     const toggle = button(st.enabled ? t('On') : t('Off'), async () => {
@@ -16,13 +17,35 @@ export function goLiveRows({ row }) {
       if (!next) { toast(t('Could not change go-live notifications'), 4000, 'warn'); return; }
       if (!st.enabled && !next.enabled) toast(t('Allow notifications for Lurkbox in Android settings first'), 5000, 'warn');
       draw(next);
-      const again = box.querySelector('[data-setting="goLive"]');
-      if (again) again.focus();
+      refocus('goLive');
+      // Battery saving is what delays them most: offer the exemption right away.
+      if (!st.enabled && next.enabled && !next.unrestricted && lb.goLiveAllowBackground) allowBackground();
     }, { class: `toggle ${st.enabled ? 'on' : ''}`, dataset: { setting: 'goLive' } });
     const help = st.enabled && st.permission !== 'granted'
       ? t('Notifications are turned off for Lurkbox in Android settings, so none can show.')
-      : t('When a channel you follow with the bell on at Twitch starts streaming. Lurkbox checks about every 15 minutes, so one can come a few minutes late. Needs the TV sign-in.');
+      : t('When a channel you follow with the bell on at Twitch starts streaming. Needs the TV sign-in.');
     const rows = [row(t('Go-live notifications'), toggle, help)];
+    if (st.enabled) {
+      const modes = [
+        { value: 'check', label: t('Every few minutes (default)') },
+        { value: 'instant', label: t('Instant') },
+      ];
+      const cur = modes.find((m) => m.value === st.mode) || modes[0];
+      rows.push(row(t('Speed'), button(cur.label, () => pickFromList({
+        title: t('Speed'), items: modes, current: st.mode,
+        onPick: async (mode) => { const next = await lb.goLiveSet(true, mode).catch(() => null); if (next) { draw(next); refocus('goLiveMode'); } },
+      }), { dataset: { setting: 'goLiveMode' } }), st.mode === 'instant'
+        ? t('Stays connected to Twitch\'s own notification feed (the twitch.tv bell), so one comes within seconds. Android shows a quiet permanent "Watching for go-lives" notification, and it uses a little more battery.')
+        : t('Checks about every 5 minutes, and every 10 to 15 minutes while the phone is idle.')));
+      if (lb.goLiveAllowBackground) {
+        rows.push(row(t('Run in the background'), st.unrestricted
+          ? el('div', { class: 'setting-value' }, t('Unrestricted'))
+          : button(t('Allow'), allowBackground, { dataset: { setting: 'goLiveBackground' } }),
+        st.unrestricted
+          ? t('Android doesn\'t hold back Lurkbox\'s background work.')
+          : t('Android\'s battery saving delays or skips Lurkbox\'s checks, often by hours. Allow it to run unrestricted so notifications come on time.')));
+      }
+    }
     if (st.muted.length) {
       rows.push(row(t('Muted channels'), button(t('Manage ({n})', { n: st.muted.length }), () => pickFromList({
         title: t('Unmute a channel'),
@@ -37,6 +60,17 @@ export function goLiveRows({ row }) {
       }), { dataset: { setting: 'goLiveMuted' } }), t('Channels muted from a notification\'s Mute button. Pick one to get its notifications again.')));
     }
     box.replaceChildren(...rows);
+  };
+  // Android's dialog answers outside the page: read the state again for a little while after asking.
+  const allowBackground = async () => {
+    const st = await lb.goLiveAllowBackground().catch(() => null);
+    if (st) draw(st);
+    let n = 0;
+    const poll = setInterval(async () => {
+      if (++n > 15 || !box.isConnected) { clearInterval(poll); return; }
+      const next = await lb.goLiveStatus().catch(() => null);
+      if (next && next.unrestricted) { clearInterval(poll); draw(next); }
+    }, 2000);
   };
   lb.goLiveStatus().then(draw).catch(() => draw(null));
   return box;

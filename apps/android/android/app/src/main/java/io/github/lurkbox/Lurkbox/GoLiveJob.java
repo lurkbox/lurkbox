@@ -4,7 +4,7 @@ import android.app.job.JobParameters;
 import android.app.job.JobService;
 import android.util.Log;
 
-/** The periodic go-live check (GoLive.check), scheduled by GoLive.setEnabled; runs on its own thread. */
+/** The 15-minute backup go-live check (GoLive.check), scheduled by GoLive.setEnabled; it re-arms the rest. */
 public class GoLiveJob extends JobService {
     private static final String TAG = "Lurkbox";
 
@@ -16,8 +16,9 @@ public class GoLiveJob extends JobService {
         final String t = token;
         new Thread(() -> {
             String r;
-            try { r = GoLive.check(getApplicationContext(), t); } catch (Exception e) { r = "failed: " + e.getMessage(); }
-            Log.i(TAG, "[go-live] " + r);
+            try { r = GoLive.check(getApplicationContext(), t, false); } catch (Exception e) { r = "failed: " + e.getMessage(); }
+            Log.i(TAG, "[go-live] job: " + r);
+            GoLive.arm(getApplicationContext()); // the alarm chain and the instant feed, in case either stopped
             jobFinished(params, false);
         }).start();
         return true;

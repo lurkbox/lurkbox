@@ -57,7 +57,11 @@ public class LurkboxNativePlugin extends Plugin {
     private static volatile LurkboxNativePlugin instance;
 
     @Override
-    public void load() { instance = this; }
+    public void load() {
+        instance = this;
+        // Go-live notifications: an app force-stopped by the user (or a battery tool) lost its alarm and connection.
+        try { GoLive.arm(getContext()); } catch (RuntimeException e) { Log.w(TAG, "[go-live] could not re-arm: " + e.getMessage()); }
+    }
 
     /** An event for the page's listeners (MainActivity's picture-in-picture: pipMode, pipAction). */
     static void emit(String event, JSObject data) {
@@ -88,17 +92,21 @@ public class LurkboxNativePlugin extends Plugin {
         r.put("enabled", GoLive.enabled(getContext()));
         r.put("permission", GoLive.permission(getContext()));
         r.put("muted", GoLive.muted(getContext()));
+        r.put("mode", GoLive.mode(getContext()));
+        r.put("unrestricted", GoLive.batteryExempt(getContext()));
         return r;
     }
 
-    /** { supported, enabled, permission: 'granted' | 'denied', muted: [{ id, login, name }] } */
+    /** { supported, enabled, permission: 'granted' | 'denied', muted: [{ id, login, name }], mode: 'check' | 'instant', unrestricted } */
     @PluginMethod
     public void goLiveStatus(PluginCall call) { call.resolve(goLiveState()); }
 
-    /** { enabled }: turns the periodic check on (asking for the notification permission first, Android 13+) or off. */
+    /** { enabled, mode? }: turns the checks on (asking for the notification permission first, Android 13+) or off. */
     @PluginMethod
     public void goLiveSet(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        String mode = call.getString("mode", null);
+        if ("check".equals(mode) || "instant".equals(mode)) GoLive.setMode(getContext(), mode);
         if (on && !GoLive.supported(getContext())) { call.resolve(goLiveState()); return; }
         if (on && Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
             requestPermissionForAlias("notifications", call, "goLivePermission");
@@ -122,9 +130,27 @@ public class LurkboxNativePlugin extends Plugin {
         final String t = token;
         new Thread(() -> {
             String r;
-            try { r = GoLive.check(getContext(), t); } catch (Exception e) { r = "failed: " + e.getMessage(); }
+            try { r = GoLive.check(getContext(), t, true); } catch (Exception e) { r = "failed: " + e.getMessage(); }
             Log.i(TAG, "[go-live] " + r);
         }).start();
+    }
+
+    /**
+     * Asks Android to let Lurkbox run unrestricted by battery saving (the system's own dialog), so the go-live checks
+     * and the instant connection aren't held back. Resolves the state right away; the page asks again when it returns.
+     */
+    @PluginMethod
+    public void goLiveAllowBackground(PluginCall call) {
+        if (!GoLive.batteryExempt(getContext()) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(i);
+            } catch (Exception e) {
+                try { getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { /* no settings screen */ }
+            }
+        }
+        call.resolve(goLiveState());
     }
 
     /** { id }: go-live notifications for that channel again. */
