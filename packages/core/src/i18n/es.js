@@ -197,4 +197,13 @@ export default {
   'Unmute a channel': 'Quitar el silencio a un canal',
   '{name} unmuted': '{name} ya no está silenciado',
   "Channels muted from a notification's Mute button. Pick one to get its notifications again.": 'Canales silenciados con el botón Silenciar de un aviso. Elige uno para volver a recibir sus avisos.',
+  'Chat': 'Chat',
+  'Notifications': 'Notificaciones',
+  'Accessibility': 'Accesibilidad',
+  'Quality and performance': 'Calidad y rendimiento',
+  'Channel points, drops and raids': 'Puntos de canal, drops y raids',
+  'Lists': 'Listas',
+  'History': 'Historial',
+  'Controller and sounds': 'Mando y sonidos',
+  '{LT}/{RT} tabs': '{LT}/{RT} pestañas',
 };

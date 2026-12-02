@@ -214,7 +214,7 @@ export function errorState(err, nav) {
     return el('div', { class: 'empty' },
       el('h2', {}, 'No Client ID'),
       el('p', {}, 'Lurkbox needs a Twitch Client ID. Add one in Settings.'),
-      button('Open Settings', () => nav.goTop('settings'), { class: 'primary' }));
+      button('Open Settings', () => (nav.openSettings ? nav.openSettings('account') : nav.goTop('settings')), { class: 'primary' }));
   }
   if (err instanceof ApiError && err.code === 'NOT_SIGNED_IN') {
     return el('div', { class: 'empty' },

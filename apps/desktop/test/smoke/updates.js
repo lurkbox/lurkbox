@@ -83,7 +83,7 @@ app.on('browser-window-created', (_e, win) => {
       await shot('toast');
       log(`toast for v${next} (running ${version})`);
 
-      await js("window.__lurkbox.nav.goTop('settings'); true");
+      await js("window.__lurkbox.nav.openSettings('about'); true");
       await waitFor('Settings → About', "!!document.querySelector('#settings-about') && !!document.querySelector('[data-setting=\"update-download\"]')");
       const text = await js("document.querySelector('.update-status').textContent");
       if (!text.includes(`v${next} is available`)) throw new Error(`About says: ${text}`);

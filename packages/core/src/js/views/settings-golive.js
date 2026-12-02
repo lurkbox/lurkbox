@@ -24,7 +24,7 @@ export function goLiveRows({ row }) {
     const help = st.enabled && st.permission !== 'granted'
       ? t('Notifications are turned off for Lurkbox in Android settings, so none can show.')
       : t('When a channel you follow with the bell on at Twitch starts streaming. Needs the TV sign-in.');
-    const rows = [row(t('Go-live notifications'), toggle, help)];
+    const rows = [el('h2', { class: 'section-title settings-section' }, t('Notifications')), row(t('Go-live notifications'), toggle, help)];
     if (st.enabled) {
       const modes = [
         { value: 'check', label: t('Every few minutes (default)') },
