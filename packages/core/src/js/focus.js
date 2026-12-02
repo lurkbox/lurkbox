@@ -18,7 +18,7 @@ export function focusables(scope) {
 // 'lurkbox-focus' event: listen to it, not to focusin, to follow the D-pad.
 let marked = null;
 export function markFocused(node) {
-  if (marked === node) return;
+  if (marked === node && node && node.classList && node.classList.contains('is-focused')) return; // (a tap may have unmarked it)
   if (marked) marked.classList.remove('is-focused');
   marked = node && node.classList && node.classList.contains('focusable') ? node : null;
   if (marked) {

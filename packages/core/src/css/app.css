@@ -411,7 +411,7 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
 .settings { display: flex; flex-direction: column; gap: 0.4rem; max-width: 60rem; }
 .golive-settings { display: contents; }
 /* Settings' tab strip stays in reach while a long tab scrolls. */
-.settings-tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.settings-tabs { position: sticky; top: -1.6rem; z-index: 2; background: var(--bg); } /* flush with the scroller's edge, over its top padding */
 .setting-row { display: flex; align-items: center; gap: 1.5rem; padding: 0.9rem 1.1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .settings-section { margin: 1.4rem 0 0.4rem; color: var(--fg-dim); }
 .settings-section:first-child { margin-top: 0; }

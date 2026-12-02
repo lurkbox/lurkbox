@@ -255,3 +255,9 @@ body.layout-phone .update-release-body .signin-qr svg { width: 12rem; height: 12
 /* The prediction/poll card over a phone's small video: narrower, smaller text. */
 body.layout-phone .pp-card { width: 62%; font-size: 0.85rem; padding: 0.5rem 0.7rem; }
 body.layout-phone .pp-card .pp-bars, body.layout-phone .pp-card .pp-card-hint { display: none; }
+
+/* Settings on a phone: all six tabs in reach as a 3 × 2 grid (no sideways scrolling to find General or About),
+   each a full-size touch target; the strip stays at the top while a tab scrolls. */
+body.layout-phone .settings-tabs { top: -1rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; overflow: visible; margin: 0 0 0.8rem; padding: 0.4rem 0; }
+body.layout-phone .settings-tabs .btn.channel-tab { min-width: 0; padding: 0.45rem 0.25rem; justify-content: center; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.layout-tablet .settings-tabs { top: calc(-1.6rem - var(--sa-top)); }

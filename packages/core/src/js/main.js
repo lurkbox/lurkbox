@@ -144,7 +144,7 @@ const nav = {
     lastContentFocus = null;
     markRail();
     content.scrollTop = 0;
-    pendingFocus = focusContent ? { index: 0, force: true } : { fallbackRail: true };
+    pendingFocus = focusContent ? { index: 0, force: true, selector: stack[0].view.initialFocus || null } : { fallbackRail: true };
     if (!focusContent) focusEl(railButton(id), { instant: true });
     tryPendingFocus();
   },

@@ -42,6 +42,7 @@ export function settingsView() {
     id: 'settings',
     title: t('Settings'),
     tab: lastTab,
+    initialFocus: '.settings-tabs .channel-tab.selected', // the tab it opens on, so LT/RT and Down start there
     onAction(action) {
       if ((action === LT || action === RT) && this.showTab) { this.stepTab(action === RT ? 1 : -1); return true; }
       return false;
@@ -49,7 +50,8 @@ export function settingsView() {
     /** The next or previous tab (LT/RT, a swipe). */
     stepTab(dir) {
       const i = TAB_IDS.indexOf(this.tab);
-      this.showTab(TAB_IDS[(i + dir + TAB_IDS.length) % TAB_IDS.length], { focusTab: true });
+      // A swipe doesn't move the focus ring onto the tab (the ring is the controller's cursor).
+      this.showTab(TAB_IDS[(i + dir + TAB_IDS.length) % TAB_IDS.length], { focusTab: !document.body.classList.contains('input-touch') });
     },
     mount(host, nav) {
       const s = state.settings;
@@ -197,6 +199,8 @@ export function settingsView() {
         : null;
 
       const H = (title) => el('h2', { class: 'section-title settings-section' }, title);
+      // Rows only the desktop needs (VA-API, Floater and windows without focus); Android hosts say touch.
+      const desktop = !state.info.touch;
       const SECTIONS = {
         account: () => [
           account ? row(t('Account'), account, t('One sign-in, here on the TV, covers Lurkbox and the video player (your subs and Turbo).')) : '',
@@ -232,7 +236,7 @@ export function settingsView() {
           row(t('Video codec'), pickRow('videoCodec', t('Video codec'), [{ value: 'h264', label: t('H.264 (smoothest)') }, { value: 'best', label: t('Best available') }]), t('H.264 decodes cheaply everywhere. Best available also allows AV1 and H.265 when this device decodes them in hardware. Applies to the next stream you open.')),
           row(t('Quality while in the background'), pickRow('backgroundQuality', t('Quality while in the background'), [{ value: 'same', label: t('Same') }, { value: '720', label: t('720p (default)') }, { value: '480', label: t('480p') }]), t('After 3 s without focus (e.g. Floater over a game), drop to this quality to leave the game more CPU and GPU. Restores when Lurkbox gets focus.')),
           row(t('Multi-view quality for other tiles'), pickRow('multiQuality', t('Multi-view quality for other tiles'), [{ value: '480', label: t('480p (default)') }, { value: '720', label: t('720p') }, { value: 'same', label: t('Same') }]), t('In multi-view, the tiles without the sound play at most this quality; the one with the sound uses the normal quality.')),
-          row(t('Hardware video decoding'), toggle('hwDecode'), t('VA-API. Takes effect after restarting Lurkbox.')),
+          desktop ? row(t('Hardware video decoding'), toggle('hwDecode'), t('VA-API. Takes effect after restarting Lurkbox.')) : null,
           H(t('Channel points, drops and raids')),
           row(t('Earn channel points while watching'), toggle('earnWatchPoints'), t('With the Direct player, reports the stream you\'re watching once a minute the way Twitch\'s own player does, so watch time earns points. Only while it plays on screen; never for other streams.')),
           row(t('Auto-claim bonus points'), toggle('autoClaimPoints'), t('Claims the channel-points bonus as soon as it appears, through Twitch\'s chat page in the background. Needs the TV sign-in.')),
@@ -268,8 +272,8 @@ export function settingsView() {
           row(t('Navigation sounds'), toggle('navSounds'), t('Quiet ticks when you move, select and go back with the controller.')),
           row(t('Sound volume'), pickRow('navSoundVolume', t('Sound volume'), [{ value: 30, label: t('Subtle') }, { value: 60, label: t('Normal') }, { value: 90, label: t('Loud') }])),
           row(t('Confirm before exiting'), toggle('confirmExit'), t('B on the home screen exits Lurkbox.')),
-          row(t('Hide chat and controls when Lurkbox isn\'t focused'), toggle('videoOnlyUnfocused'), t('Shows just the video while another app (e.g. a game under Floater) has focus.')),
-          row(t('Controller input when unfocused'), toggle('inputWhenUnfocused'), t('Leave off so a game under Floater does not also drive Lurkbox.')),
+          desktop ? row(t('Hide chat and controls when Lurkbox isn\'t focused'), toggle('videoOnlyUnfocused'), t('Shows just the video while another app (e.g. a game under Floater) has focus.')) : null,
+          desktop ? row(t('Controller input when unfocused'), toggle('inputWhenUnfocused'), t('Leave off so a game under Floater does not also drive Lurkbox.')) : null,
           row(t('Quit Lurkbox'), button(t('Quit'), () => confirmDialog({ title: t('Quit Lurkbox?'), message: '', yes: t('Quit'), onYes: () => window.lurkbox.quit() }))),
         ],
         about: () => [
@@ -291,6 +295,7 @@ export function settingsView() {
         tabs.append(b);
       }
       const view = this;
+      let shown = null;
       view.showTab = (value, { focusTab = false } = {}) => {
         view.tab = validTab(value);
         lastTab = view.tab;
@@ -300,11 +305,13 @@ export function settingsView() {
         }
         body.dataset.tab = view.tab;
         body.replaceChildren(...SECTIONS[view.tab]().filter(Boolean));
-        if (focusTab) {
+        if (shown && shown !== view.tab) {
+          // Another tab starts at its top (the strip stays in view).
           const scroller = host.closest('#content');
           if (scroller) scroller.scrollTop = 0;
-          focusEl(tabButtons.get(view.tab), { instant: true });
         }
+        shown = view.tab;
+        if (focusTab) focusEl(tabButtons.get(view.tab), { instant: true });
       };
       host.append(
         el('header', { class: 'view-header' }, el('h1', {}, t('Settings')), hint(t('{LT}/{RT} tabs'), 'hint settings-hint')),
