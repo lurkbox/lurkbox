@@ -32,7 +32,7 @@ export function channelView({ login, id, name, tab, emote }) {
     },
     stepTab(dir) {
       const i = CHANNEL_TABS.findIndex((t) => t.value === this.tab);
-      this.showTab(CHANNEL_TABS[(i + dir + CHANNEL_TABS.length) % CHANNEL_TABS.length].value, { focusTab: true });
+      this.showTab(CHANNEL_TABS[(i + dir + CHANNEL_TABS.length) % CHANNEL_TABS.length].value, { focusTab: !document.body.classList.contains('input-touch') });
     },
     async mount(host, nav) {
       const view = this;

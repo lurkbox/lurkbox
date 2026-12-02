@@ -202,7 +202,7 @@ export class Input {
     window.addEventListener('click', (e) => {
       if (!touchedRecently() || !document.body.classList.contains('touch-ui')) return;
       const b = e.target.closest && e.target.closest('button');
-      if (b) setTimeout(() => { if (document.activeElement === b) b.blur(); }, 0);
+      if (b) setTimeout(() => { if (document.activeElement === b) { b.blur(); b.classList.remove('is-focused'); } }, 0);
     });
     window.addEventListener('mousemove', (e) => {
       if (touchedRecently()) return;

@@ -81,6 +81,8 @@ const SETUP = {
   'phone-clip': { touch: true, settings: { clipPeriod: 'all', clipAutoplay: false }, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-landscape': { touch: true, settings: { chatDefault: true }, env: { LURKBOX_DEMO_SIZE: '915x412' } },
   'tablet-following': { touch: true, env: { LURKBOX_DEMO_SIZE: '1280x800' } },
+  'phone-settings': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
+  'tablet-settings': { touch: true, env: { LURKBOX_DEMO_SIZE: '1280x800' } },
   'tablet-player': { touch: true, settings: { chatDefault: true }, env: { LURKBOX_DEMO_SIZE: '1280x800' } },
   // Multi-view: X on a live card → Watch with… → three more ticked in the multi-select picker → a 2x2 grid, chat on.
   multiview: { settings: { chatDefault: true } },
@@ -709,6 +711,36 @@ app.on('browser-window-created', (_e, win) => {
       await js("document.getElementById('content').scrollTop = 0; true");
       await settle();
       await shoot('phone-channel');
+    },
+    async 'phone-settings'() {
+      // Settings from the phone: a swipe goes to the next tab, a tap on a tab picks it.
+      await layoutIs('phone');
+      await following();
+      await js("window.__lurkbox.nav.openSettings('account'); true");
+      await waitFor('settings', "document.querySelector('.settings').dataset.tab === 'account'");
+      await swipe(330, 600, 90, 610);
+      await waitFor('the next tab', "document.querySelector('.settings').dataset.tab === 'appearance'", 5000);
+      await sleep(800);
+      await tap('.settings-tabs [data-tab=general]');
+      await waitFor('the General tab', "document.querySelector('.settings').dataset.tab === 'general'", 5000);
+      await js("document.getElementById('content').scrollTop = 0; true");
+      await settle();
+      await shoot('phone-settings');
+      // The Chat tab: its sliders take a finger (a swipe that starts on one doesn't change tabs).
+      await tap('.settings-tabs [data-tab=chat]');
+      await waitFor('the Chat tab', "document.querySelector('.settings').dataset.tab === 'chat' && !!document.querySelector('.settings .slider')", 5000);
+      await js("document.querySelector('.settings .slider').scrollIntoView({ block: 'center' }); true");
+      await settle();
+      await shoot('phone-settings-chat');
+    },
+    async 'tablet-settings'() {
+      await layoutIs('tablet');
+      await following();
+      await js("window.__lurkbox.nav.openSettings('general'); true");
+      await waitFor('settings', "document.querySelector('.settings').dataset.tab === 'general'");
+      await js("document.getElementById('content').scrollTop = 0; true");
+      await settle();
+      await shoot('tablet-settings');
     },
     async 'phone-player'() {
       await layoutIs('phone');
