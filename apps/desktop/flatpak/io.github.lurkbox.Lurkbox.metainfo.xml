@@ -82,6 +82,9 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.4" date="2026-12-01">
+      <description><p>Android go-live notifications come on time: checks every few minutes, an instant mode through Twitch's own notification feed, and an option to run unrestricted by battery saving.</p></description>
+    </release>
     <release version="0.3.3" date="2026-12-01">
       <description><p>Android go-live notifications show the streamer's own go-live message.</p></description>
     </release>
