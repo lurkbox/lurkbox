@@ -125,13 +125,15 @@ export class ResumePositions {
  * @param {(text: string) => string} d.qrSvg
  * @param {string} d.version
  */
-/** LurkboxNative's go-live state, checked: { supported, enabled, permission, muted: [{ id, login, name }] }. */
+/** LurkboxNative's go-live state, checked: { supported, enabled, permission, mode, unrestricted, muted: [{ id, login, name }] }. */
 export function goLiveState(r) {
   const muted = Array.isArray(r && r.muted) ? r.muted : [];
   return {
     supported: !!(r && r.supported),
     enabled: !!(r && r.enabled),
     permission: r && r.permission === 'granted' ? 'granted' : 'denied',
+    mode: r && r.mode === 'instant' ? 'instant' : 'check',
+    unrestricted: !!(r && r.unrestricted),
     muted: muted.filter((m) => m && /^\d{1,20}$/.test(String(m.id))).map((m) => ({ id: String(m.id), login: String(m.login || ''), name: String(m.name || m.login || m.id) })),
   };
 }
@@ -258,7 +260,8 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
   }
   const goLiveMembers = native.goLiveStatus ? {
     goLiveStatus: () => native.goLiveStatus().then(goLiveState),
-    goLiveSet: (enabled) => native.goLiveSet({ enabled: !!enabled }).then(goLiveState),
+    goLiveSet: (enabled, mode) => native.goLiveSet({ enabled: !!enabled, ...(mode === 'check' || mode === 'instant' ? { mode } : {}) }).then(goLiveState),
+    goLiveAllowBackground: () => native.goLiveAllowBackground().then(goLiveState),
     goLiveUnmute: (id) => native.goLiveUnmute({ id: String(id) }).then(goLiveState),
   } : {};
 

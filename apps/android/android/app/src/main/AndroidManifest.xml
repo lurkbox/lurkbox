@@ -53,6 +53,27 @@
         <receiver
             android:name=".GoLiveMuteReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".GoLiveAlarm"
+            android:exported="false" />
+        <!-- Alarms and the instant connection don't survive a reboot or an update: set them up again. -->
+        <receiver
+            android:name=".GoLiveBoot"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- Instant go-live notifications: one connection to Twitch's notification feed while it is on. -->
+        <service
+            android:name=".GoLiveService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps one connection to Twitch's notification feed for instant go-live notifications, which the user turned on" />
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -77,4 +98,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The check only runs with a network (a JobScheduler connectivity constraint needs this). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Instant go-live notifications (GoLiveService), and asking to run unrestricted by battery saving so the
+         checks and the connection aren't held back (Settings → Go-live notifications). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 </manifest>

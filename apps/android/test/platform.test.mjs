@@ -452,7 +452,8 @@ function goLiveNative() {
     fire(name, data) { for (const fn of listeners[name] || []) fn(data); },
     takeOpenRequest: async () => { const r = pending || {}; pending = null; return r; },
     goLiveStatus: async () => state,
-    goLiveSet: async ({ enabled }) => { calls.push(['set', enabled]); state = { ...state, enabled }; return state; },
+    goLiveSet: async ({ enabled, mode }) => { calls.push(['set', enabled, mode]); state = { ...state, enabled, ...(mode ? { mode } : {}) }; return state; },
+    goLiveAllowBackground: async () => { calls.push(['allow']); state = { ...state, unrestricted: true }; return state; },
     goLiveUnmute: async ({ id }) => { calls.push(['unmute', id]); state = { ...state, muted: state.muted.filter((m) => m.id !== id) }; return state; },
   };
 }
@@ -460,19 +461,23 @@ function goLiveNative() {
 test('go-live: the members, checked state, set and unmute', async () => {
   const native = goLiveNative();
   const platform = createPlatform({ fetch: makeNativeFetch(mockHttp([])), prefs: mockPrefs(), app: mockApp(), native, qrSvg: () => '', version: '1.0.0', setInterval: () => 0 });
-  assert.deepEqual(await platform.goLiveStatus(), { supported: true, enabled: false, permission: 'granted', muted: [{ id: '7', login: 'foxy', name: 'Foxy' }] });
+  assert.deepEqual(await platform.goLiveStatus(), { supported: true, enabled: false, permission: 'granted', mode: 'check', unrestricted: false, muted: [{ id: '7', login: 'foxy', name: 'Foxy' }] });
   assert.equal((await platform.goLiveSet(1)).enabled, true);
+  const instant = await platform.goLiveSet(true, 'instant');
+  assert.equal(instant.mode, 'instant');
+  await platform.goLiveSet(true, 'bogus');
+  assert.equal((await platform.goLiveAllowBackground()).unrestricted, true);
   assert.deepEqual((await platform.goLiveUnmute(7)).muted, []);
-  assert.deepEqual(native.calls2, [['set', true], ['unmute', '7']]);
+  assert.deepEqual(native.calls2, [['set', true, undefined], ['set', true, 'instant'], ['set', true, undefined], ['allow'], ['unmute', '7']]);
 });
 
 test('go-live: left out without the native side; a bad native answer reads as off', async () => {
   const { platform } = setup();
   assert.equal(platform.goLiveStatus, undefined);
   const { goLiveState } = await import('../src/platform.js');
-  assert.deepEqual(goLiveState(null), { supported: false, enabled: false, permission: 'denied', muted: [] });
-  assert.deepEqual(goLiveState({ supported: 1, enabled: 1, permission: 'prompt', muted: [{ id: 'x' }, { id: 5, login: 'a' }] }),
-    { supported: true, enabled: true, permission: 'denied', muted: [{ id: '5', login: 'a', name: 'a' }] });
+  assert.deepEqual(goLiveState(null), { supported: false, enabled: false, permission: 'denied', mode: 'check', unrestricted: false, muted: [] });
+  assert.deepEqual(goLiveState({ supported: 1, enabled: 1, permission: 'prompt', mode: 'turbo', unrestricted: 1, muted: [{ id: 'x' }, { id: 5, login: 'a' }] }),
+    { supported: true, enabled: true, permission: 'denied', mode: 'check', unrestricted: true, muted: [{ id: '5', login: 'a', name: 'a' }] });
 });
 
 test('open requests: a notification tapped before the page was ready, then one while it runs', async () => {

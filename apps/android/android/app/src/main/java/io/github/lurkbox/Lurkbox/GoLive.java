@@ -34,8 +34,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Go-live notifications on phones and tablets, without a server: a periodic job (GoLiveJob, about every 15 minutes
- * while the network is up) asks Twitch's web GQL, with the twitch.tv web session, which followed channels are live and
+ * Go-live notifications on phones and tablets, without a server. Two modes:
+ * - "check" (default): an alarm Android lets fire even in Doze (setAndAllowWhileIdle; GoLiveAlarm) about every
+ *   5 minutes (at most every ~9-15 minutes while the phone is idle), with a 15-minute JobScheduler job (GoLiveJob) as a
+ *   backup that re-arms the alarm. Both are re-armed after a reboot or an update (GoLiveBoot).
+ * - "instant": a foreground service (GoLiveService) keeps a connection to Twitch's own notification feed (the Hermes
+ *   socket behind twitch.tv's bell) and checks the moment Twitch announces a stream; the alarm stays as a fallback.
+ * Background work is delayed by Android's battery saving unless the user lets Lurkbox run unrestricted (Settings).
+ * Each check asks Twitch's web GQL, with the twitch.tv web session, which followed channels are live and
  * whether their bell is on, and posts "<name> is live" for each stream it hasn't seen. Only channels with the bell on
  * (Twitch's own per-follow notification setting) and not muted here. Tapping a notification opens the stream in
  * Lurkbox (MainActivity's open request); its Mute button mutes that channel on this device (GoLiveMuteReceiver).
@@ -46,6 +52,13 @@ final class GoLive {
     static final int JOB_ID = 4801;
     static final String CHANNEL = "go-live";
     static final long PERIOD_MS = 15 * 60 * 1000L;
+    static final long ALARM_MS = 5 * 60 * 1000L;
+    /** A check that isn't forced (the instant feed forces one) waits at least this long after the last one. */
+    private static final long MIN_SPACING_MS = 60 * 1000L;
+    static final String ACTION_ALARM = "io.github.lurkbox.Lurkbox.GOLIVE_ALARM";
+    private static volatile long lastAttempt = 0;
+    /** Notifications posted by the last check (the instant feed checks again when Twitch was faster than GQL). */
+    static volatile int lastPosted = 0;
     static final String EXTRA_LOGIN = "io.github.lurkbox.Lurkbox.OPEN_LOGIN";
     static final String EXTRA_NAME = "io.github.lurkbox.Lurkbox.OPEN_NAME";
     static final String ACTION_MUTE = "io.github.lurkbox.Lurkbox.GOLIVE_MUTE";
@@ -79,12 +92,55 @@ final class GoLive {
         return NotificationManagerCompat.from(c).areNotificationsEnabled() ? "granted" : "denied";
     }
 
-    /** Turns the periodic check on or off; false (and left off) when the system wouldn't schedule it. */
+    /** "check" or "instant". */
+    static String mode(Context c) { return "instant".equals(prefs(c).getString("mode", "check")) ? "instant" : "check"; }
+
+    /** Lurkbox runs unrestricted (not battery-optimized), so Android doesn't hold its background work back. */
+    static boolean batteryExempt(Context c) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+    }
+
+    static void setMode(Context c, String mode) {
+        prefs(c).edit().putString("mode", "instant".equals(mode) ? "instant" : "check").commit();
+        if (enabled(c)) arm(c); else GoLiveService.stop(c);
+    }
+
+    /** Everything that keeps the checks coming, for the current mode (after turning on, a reboot, an update, a check). */
+    static void arm(Context c) {
+        if (!enabled(c)) return;
+        scheduleAlarm(c);
+        if ("instant".equals(mode(c))) GoLiveService.start(c); else GoLiveService.stop(c);
+    }
+
+    private static PendingIntent alarmIntent(Context c) {
+        Intent i = new Intent(c, GoLiveAlarm.class).setAction(ACTION_ALARM);
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** The next check in about 5 minutes, also while the phone is idle (Android spaces those out to ~9-15 minutes). */
+    static void scheduleAlarm(Context c) {
+        android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        long at = android.os.SystemClock.elapsedRealtime() + ALARM_MS;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, at, alarmIntent(c));
+            else am.set(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, at, alarmIntent(c));
+        } catch (RuntimeException e) {
+            android.util.Log.w("Lurkbox", "[go-live] could not set the alarm: " + e.getMessage());
+        }
+    }
+
+    /** Turns the checks on or off; false (and left off) when the system wouldn't schedule them. */
     static boolean setEnabled(Context c, boolean on) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (!on) {
             prefs(c).edit().putBoolean("enabled", false).commit();
             if (js != null) js.cancel(JOB_ID);
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+            if (am != null) am.cancel(alarmIntent(c));
+            GoLiveService.stop(c);
             return true;
         }
         if (js == null) return false;
@@ -100,6 +156,7 @@ final class GoLive {
             return false;
         }
         prefs(c).edit().putBoolean("enabled", true).remove("lastOk").remove("user").commit(); // the next check only records what is live
+        arm(c);
         return true;
     }
 
@@ -213,8 +270,12 @@ final class GoLive {
      * One check (on a background thread). token: the web session's auth-token (WebCookies.authToken(), read on the
      * main thread). Returns a short line for the log.
      */
-    static synchronized String check(Context c, String token) throws Exception {
+    static synchronized String check(Context c, String token, boolean force) throws Exception {
         if (!enabled(c)) return "off";
+        long t0 = System.currentTimeMillis();
+        if (!force && t0 - lastAttempt < MIN_SPACING_MS) return "skipped: checked " + ((t0 - lastAttempt) / 1000) + " s ago";
+        lastAttempt = t0;
+        lastPosted = 0;
         if (token == null || !token.matches("[A-Za-z0-9]+")) return "skipped: no twitch.tv sign-in";
         JSONObject req = new JSONObject();
         req.put("operationName", "LurkboxGoLive");
@@ -242,6 +303,7 @@ final class GoLive {
             if (now - seen.optLong(it.next(), 0) > SEEN_KEEP_MS) it.remove();
         }
         p.edit().putLong("lastOk", now).putString("user", userId).putString("seen", seen.toString()).commit();
+        lastPosted = posted;
         return (seeding ? "recorded " : "checked ") + live.size() + " live" + (posted > 0 ? ", notified " + posted : "") + (canPost ? "" : " (notifications not allowed)");
     }
 
@@ -249,8 +311,8 @@ final class GoLive {
         HttpURLConnection c = (HttpURLConnection) new URL("https://gql.twitch.tv/gql").openConnection();
         try {
             c.setRequestMethod("POST");
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(15000);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(10000);
             c.setDoOutput(true);
             c.setRequestProperty("Client-ID", WEB_CLIENT_ID);
             c.setRequestProperty("Content-Type", "application/json");
@@ -281,8 +343,8 @@ final class GoLive {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(10000);
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
             if (c.getResponseCode() != 200 || c.getContentLength() > 1024 * 1024) return null;
             try (InputStream in = c.getInputStream()) { return BitmapFactory.decodeStream(in); }
         } catch (Exception e) {
@@ -302,6 +364,9 @@ final class GoLive {
         ch.setDescription("A followed channel with the bell on started streaming");
         nm.createNotificationChannel(ch);
     }
+
+    /** The signed-in user's id from the last good check ("" before the first one). */
+    static String userId(Context c) { return prefs(c).getString("user", ""); }
 
     private static void notify(Context c, Live l) {
         ensureChannel(c);

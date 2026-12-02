@@ -116,6 +116,23 @@ try {
   if (/failed/.test(ran)) throw new Error(`the go-live check failed: ${ran}`);
   console.log(`go-live check: ${ran.replace(/^.*\[go-live\]/, '[go-live]')}`);
 
+  // The alarm chain (the default "every few minutes" mode) is set.
+  if (!/GOLIVE_ALARM/.test(adbTry('shell', 'dumpsys', 'alarm'))) throw new Error('the go-live alarm is not set');
+  console.log('go-live alarm: set');
+
+  // Instant mode: the foreground service starts (no sign-in in CI, so it waits) and stops again with the mode.
+  adb('logcat', '-c');
+  const instant = await evaluate(page.webSocketDebuggerUrl, "window.lurkbox.goLiveSet(true, 'instant')");
+  if (!instant || instant.mode !== 'instant') throw new Error(`instant mode didn't turn on: ${JSON.stringify(instant)}`);
+  const svc = () => /GoLiveService/.test(adbTry('shell', 'dumpsys', 'activity', 'services', APP_ID));
+  await waitFor('the instant go-live service', () => svc(), 20_000);
+  const said = await waitFor('the instant service\'s first line', () => adbTry('logcat', '-d', '-s', 'Lurkbox:*').split('\n').filter((l) => l.includes('[go-live] instant:')).pop(), 20_000);
+  console.log(`go-live instant: ${said.replace(/^.*\[go-live\]/, '[go-live]')}`);
+  await evaluate(page.webSocketDebuggerUrl, "window.lurkbox.goLiveSet(true, 'check')");
+  await waitFor('the instant service to stop', () => !svc(), 20_000);
+  if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited');
+  console.log('go-live instant: stopped with the mode');
+
   // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
   adb('shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
   const opened = await waitFor('the channel from the notification', async () => {
