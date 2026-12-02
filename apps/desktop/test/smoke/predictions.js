@@ -75,11 +75,14 @@ app.on('browser-window-created', (_e, win) => {
       await js(PAD);
       await waitFor('Following', "document.querySelectorAll('[data-view=following] .grid-live .card').length >= 5", 30000);
       const playerOpen = "!document.getElementById('player-screen').hidden && window.__lurkbox.player.current && window.__lurkbox.player.current.kind === 'live'";
-      // A on the first live card (once more if a busy machine dropped the press).
-      for (let i = 0; i < 2 && !(await js(playerOpen)); i++) {
+      // A on the first live card (again if a busy machine dropped the press; the window gets the focus first, since
+      // an unfocused Lurkbox ignores the controller, and the last try is the keyboard's Enter).
+      for (let i = 0; i < 4 && !(await js(playerOpen)); i++) {
+        wc.focus();
         await js("document.querySelector('[data-view=following] .grid-live .card').focus(); true");
-        await press('A');
-        await waitFor('the player', playerOpen, 10000).catch(() => null);
+        if (i < 3) await press('A');
+        else { wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); }
+        await waitFor('the player', playerOpen, 8000).catch(() => null);
       }
       await waitFor('the player', playerOpen, 20000);
       const login = await js('window.__lurkbox.player.current.login');
