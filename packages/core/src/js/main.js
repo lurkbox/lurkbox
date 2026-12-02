@@ -26,7 +26,7 @@ import { browseView } from './views/browse.js';
 import { categoriesView } from './views/categories.js';
 import { searchView } from './views/search.js';
 import { dropsView } from './views/drops.js';
-import { settingsView } from './views/settings.js';
+import { settingsView, setSettingsTab } from './views/settings.js';
 import { channelView } from './views/channel.js';
 import { whispersView, whisperThreadView } from './views/whispers.js';
 import { whispers } from './whispers.js';
@@ -297,6 +297,11 @@ const nav = {
     tvSignIn({ onSuccess: () => { if (!player.active) nav.goTop('following'); } });
   },
   /** Fallback: code + QR on another device; the player stays signed out. */
+  /** Settings on one of its tabs (account, appearance, player, chat, general, about). */
+  openSettings(tab) {
+    setSettingsTab(tab);
+    nav.goTop('settings');
+  },
   phoneSignIn() {
     openSignIn({ onSuccess: () => { if (!player.active) nav.goTop('following'); } });
   },
@@ -413,12 +418,13 @@ const refreshable = () => {
 function installTouchGestures() {
   bindTouchSwipe(content, {
     // Sideways scrollers (the tab strip on a phone, filter pills) keep their own swipes.
-    skip: (e) => !!(e.target.closest && e.target.closest('.channel-tabs, .pills, .po-row, input')),
+    skip: (e) => !!(e.target.closest && e.target.closest('.channel-tabs, .pills, .po-row, input, .slider')),
     onSwipe: (dir) => {
       const e = topEntry();
       const step = tabStepForSwipe(dir);
-      if (!step || !isChannelPage(e) || player.active || hasModal()) return;
-      e.view.onAction(step > 0 ? RB : LB);
+      // A view with tabs (a channel page, Settings) steps through them.
+      if (!step || !e || !e.view.stepTab || !e.view.showTab || player.active || hasModal()) return;
+      e.view.stepTab(step > 0 ? 1 : -1);
     },
   });
   const pull = el('div', { id: 'pull-refresh', 'aria-hidden': 'true' }, el('span', { class: 'pull-refresh-icon' }, '\u21BB'));
@@ -654,7 +660,7 @@ async function start() {
     nav.goTop('following');
     await whosWatching();
   } else if (!state.auth.hasClientId) {
-    nav.goTop('settings');
+    nav.openSettings('account');
     toast('Add a Twitch Client ID to get started', 6000, 'warn');
   } else {
     nav.goTop('following');

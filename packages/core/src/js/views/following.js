@@ -28,7 +28,7 @@ export function welcome(nav) {
       button('Sign in with Twitch', () => nav.signIn(), { class: 'primary big welcome-signin' }),
       window.lurkbox.tvSignIn ? button('Sign in with your phone instead', () => nav.phoneSignIn()) : null,
       button('Watch a channel by name', () => nav.goTop('search')),
-      button('Settings', () => nav.goTop('settings'))),
+      button('Settings', () => nav.openSettings('account'))),
     el('p', { class: 'hint' }, window.lurkbox.tvSignIn
       ? 'You sign in once, here on the TV: the twitch.tv login, then Authorize for Lurkbox. That covers your follows, raids, and your subs and Turbo in the player.'
       : 'You sign in with your phone: scan the code, then Authorize for Lurkbox. That covers your follows, raids and chat.'));

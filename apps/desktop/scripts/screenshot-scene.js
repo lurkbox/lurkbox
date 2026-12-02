@@ -585,6 +585,7 @@ app.on('browser-window-created', (_e, win) => {
       await following();
       await waitFor('the update toast', "!!document.querySelector('#toasts .update-toast')", 20000);
       await press('RB', 'RB', 'RB', 'RB', 'RB', 'RB'); // Settings, past Whispers and Drops
+      await js("window.__lurkbox.nav.openSettings('about'); true");
       await waitFor('the update row', "!!document.querySelector('[data-setting=\"update-download\"]')");
       await js("document.querySelector('[data-setting=\"update-download\"]').focus(); true");
       await settle();

@@ -140,7 +140,7 @@ app.on('browser-window-created', (_e, win) => {
       if (await js(`!!document.querySelector('.cw-row [data-cw-id="${gone}"]')`)) throw new Error('the removed card came back');
 
       // The setting hides the row; Clear watch history empties it.
-      await js("window.__lurkbox.nav.goTop('settings'); true");
+      await js("window.__lurkbox.nav.openSettings('general'); true");
       await waitFor('settings', "!!document.querySelector('.clear-watch-history')");
       await js("document.querySelector('.clear-watch-history').click(); true");
       await waitFor('the confirm dialog', "!!document.querySelector('.modal .btn.primary')");

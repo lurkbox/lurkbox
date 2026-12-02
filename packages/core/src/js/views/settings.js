@@ -17,6 +17,8 @@ import { LAYOUT_MODES, LAYOUT_LABELS } from '../../shared/layout-mode.js';
 import { subscriptionsView, blockedView } from '../social-ui.js';
 import { hasUpdates, updateRow } from '../updates.js';
 import { goLiveRows } from './settings-golive.js';
+import { LT, RT, hint } from '../input.js';
+import { focusEl } from '../focus.js';
 
 function row(label, control, help) {
   return el('div', { class: 'setting-row' },
@@ -24,10 +26,31 @@ function row(label, control, help) {
     el('div', { class: 'setting-control' }, control));
 }
 
+const TAB_IDS = ['account', 'appearance', 'player', 'chat', 'general', 'about'];
+function settingsTabs() {
+  const labels = { account: t('Account'), appearance: t('Appearance'), player: t('Player'), chat: t('Chat'), general: t('General'), about: t('About') };
+  return TAB_IDS.map((value) => ({ value, label: labels[value] }));
+}
+const validTab = (v) => (TAB_IDS.includes(v) ? v : 'account');
+let lastTab = 'account';
+
+/** The tab Settings opens on next (nav.openSettings: Manage accounts, Settings → About). */
+export function setSettingsTab(tab) { lastTab = validTab(tab); }
+
 export function settingsView() {
   return {
     id: 'settings',
     title: t('Settings'),
+    tab: lastTab,
+    onAction(action) {
+      if ((action === LT || action === RT) && this.showTab) { this.stepTab(action === RT ? 1 : -1); return true; }
+      return false;
+    },
+    /** The next or previous tab (LT/RT, a swipe). */
+    stepTab(dir) {
+      const i = TAB_IDS.indexOf(this.tab);
+      this.showTab(TAB_IDS[(i + dir + TAB_IDS.length) % TAB_IDS.length], { focusTab: true });
+    },
     mount(host, nav) {
       const s = state.settings;
       const defaults = state.info.defaults || {};
@@ -173,11 +196,9 @@ export function settingsView() {
         ? el('div', { class: 'banner warn' }, t('Lurkbox needs a Twitch Client ID before it can sign in or load anything. Enter one below, or select "Use built-in".'))
         : null;
 
-      host.append(
-        el('header', { class: 'view-header' }, el('h1', {}, t('Settings'))),
-        banner || '',
-        el('div', { class: 'settings' },
-          el('h2', { class: 'section-title settings-section' }, t('Account')),
+      const H = (title) => el('h2', { class: 'section-title settings-section' }, title);
+      const SECTIONS = {
+        account: () => [
           account ? row(t('Account'), account, t('One sign-in, here on the TV, covers Lurkbox and the video player (your subs and Turbo).')) : '',
           (a.accounts || []).length ? row(t('Accounts'), accountsList) : '',
           a.signedIn ? row(t('Subscriptions'), button(t('Show'), () => nav.push(subscriptionsView()), { dataset: { setting: 'subscriptions' } }), t('The channels you follow that you\'re subscribed to, with the tier and who gifted it.')) : '',
@@ -185,35 +206,51 @@ export function settingsView() {
           a.signedIn ? row(t('Hide messages from blocked users'), toggle('hideBlockedChat'), t('Lurkbox chat leaves out what blocked users write.')) : '',
           row(t('At startup'), pickRow('profilePicker', t('At startup'), [{ value: 'remember', label: t('Remember last account') }, { value: 'ask', label: t('Always ask who\'s watching') }])),
           row(t('Client ID'), idControls, t('From your app at dev.twitch.tv (public client). Not a secret.')),
-          el('h2', { class: 'section-title settings-section' }, t('Appearance')),
+        ],
+        appearance: () => [
           row(t('Theme'), themeBtn, t('Previews as you move. A keeps it, B reverts.')),
           row(t('Custom colours'), button(t('Edit'), () => nav.push(customThemeView()), { dataset: { setting: 'customEdit' } }), t('Pick your own background, surface, accent and text colours.')),
           window.lurkbox.steamArtApply ? row(t('Match Steam library artwork to theme'), steamArtBtn, t('Recolours Lurkbox\'s capsule, hero, logo and icon in the Steam library when you pick a theme. This uses Steam\'s internal, undocumented client interface (enabled by Decky Loader) and may break with Steam updates. Without it, the art changes the next time Steam restarts.')) : '',
           window.lurkbox.steamArtRestore ? row(t('Restore original Lurkbox art'), restoreArtBtn, t('Puts the original library art back and turns the setting above off.')) : '',
-          row(t('Screen margin'), pickRow('screenMargin', t('Screen margin'), SCREEN_MARGINS), t('Space around the edges for TVs that crop the picture (overscan).')),
           row(t('Language'), pickRow('language', t('Language'), [{ value: 'auto', label: t('Same as the system') }, ...LANGUAGES.map((l) => ({ value: l.code, label: l.label }))]), t('Other screens are still in English while their translation is done.')),
+          row(t('Layout'), pickRow('layoutMode', t('Layout'), LAYOUT_MODES.map((v) => ({ value: v, label: v === 'auto' ? 'Auto (default)' : LAYOUT_LABELS[v] }))), t('Auto picks the TV layout for a remote or controller, and the tablet or phone layout on a touchscreen.')),
           row(t('UI scale'), pickRow('uiScale', t('UI scale'), UI_SCALES)),
+          row(t('Screen margin'), pickRow('screenMargin', t('Screen margin'), SCREEN_MARGINS), t('Space around the edges for TVs that crop the picture (overscan).')),
+          H(t('Accessibility')),
           row(t('Stronger focus ring'), toggle('strongFocus'), t('A thicker ring with a dark edge around the selected item, in every theme. The High Contrast theme goes further.')),
           row(t('Reduce motion'), toggle('reduceMotion'), t('No zooming, sliding or animations; long titles wrap instead of scrolling.')),
-          row(t('Layout'), pickRow('layoutMode', t('Layout'), LAYOUT_MODES.map((v) => ({ value: v, label: v === 'auto' ? 'Auto (default)' : LAYOUT_LABELS[v] }))), t('Auto picks the TV layout for a remote or controller, and the tablet or phone layout on a touchscreen.')),
-          el('h2', { class: 'section-title settings-section' }, t('Player')),
+        ],
+        player: () => [
           row(t('Player'), pickRow('playerEngine', t('Player'), [{ value: 'direct', label: t('Direct (default)') }, { value: 'embed', label: t('Twitch player') }]), t('Direct plays the stream itself; the official Twitch player is the automatic fallback.')),
+          row(t('Default quality'), qualityBtn),
           row(t('Latency'), pickRow('lowLatency', t('Latency'), [{ value: true, label: t('Low latency') }, { value: false, label: t('Normal') }])),
-          row(t('Next clip'), pickRow('clipAutoplay', t('Next clip'), [{ value: true, label: t('Play automatically') }, { value: false, label: t('Stop after each clip') }]), t('When a clip ends, the next one of the list plays.')),
           row(t('Catch up automatically'), toggle('autoCatchUp'), t('Plays slightly faster to stay at the live edge. Far behind? Press X to jump to live.')),
+          row(t('Next clip'), pickRow('clipAutoplay', t('Next clip'), [{ value: true, label: t('Play automatically') }, { value: false, label: t('Stop after each clip') }]), t('When a clip ends, the next one of the list plays.')),
+          row(t('Skip content warnings'), toggle('skipContentGate'), t('Click through the player\'s "Start watching" gate.')),
+          state.info.pip ? row(t('Picture-in-picture when leaving the app'), toggle('pipOnLeave'), t('While a video plays, going home or switching apps keeps it playing in a small window.')) : null,
+          H(t('Quality and performance')),
           row(t('Video codec'), pickRow('videoCodec', t('Video codec'), [{ value: 'h264', label: t('H.264 (smoothest)') }, { value: 'best', label: t('Best available') }]), t('H.264 decodes cheaply everywhere. Best available also allows AV1 and H.265 when this device decodes them in hardware. Applies to the next stream you open.')),
           row(t('Quality while in the background'), pickRow('backgroundQuality', t('Quality while in the background'), [{ value: 'same', label: t('Same') }, { value: '720', label: t('720p (default)') }, { value: '480', label: t('480p') }]), t('After 3 s without focus (e.g. Floater over a game), drop to this quality to leave the game more CPU and GPU. Restores when Lurkbox gets focus.')),
           row(t('Multi-view quality for other tiles'), pickRow('multiQuality', t('Multi-view quality for other tiles'), [{ value: '480', label: t('480p (default)') }, { value: '720', label: t('720p') }, { value: 'same', label: t('Same') }]), t('In multi-view, the tiles without the sound play at most this quality; the one with the sound uses the normal quality.')),
           row(t('Hardware video decoding'), toggle('hwDecode'), t('VA-API. Takes effect after restarting Lurkbox.')),
-          row(t('Default quality'), qualityBtn),
+          H(t('Channel points, drops and raids')),
+          row(t('Earn channel points while watching'), toggle('earnWatchPoints'), t('With the Direct player, reports the stream you\'re watching once a minute the way Twitch\'s own player does, so watch time earns points. Only while it plays on screen; never for other streams.')),
           row(t('Auto-claim bonus points'), toggle('autoClaimPoints'), t('Claims the channel-points bonus as soon as it appears, through Twitch\'s chat page in the background. Needs the TV sign-in.')),
           row(t('Auto-claim drops'), toggle('autoClaimDrops'), t('Every 15 minutes, Lurkbox opens Twitch\'s Drops inventory page in the background and presses its Claim button for drops you have finished. Needs the TV sign-in.')),
           window.lurkbox.predictionsWatch ? row(t('Predictions and polls in the player'), toggle('showPredictions'), t('Shows the channel\'s prediction or poll on the video with live results, and lets you predict and vote with the controller (through Twitch\'s own chat page, which needs the TV sign-in).')) : null,
-          row(t('Earn channel points while watching'), toggle('earnWatchPoints'), t('With the Direct player, reports the stream you\'re watching once a minute the way Twitch\'s own player does, so watch time earns points. Only while it plays on screen; never for other streams.')),
-          ...chatSettingsRows({ row, rerender, pickRow }),
-          el('h2', { class: 'section-title settings-section' }, t('General')),
+          row(t('Follow raids'), toggle('raidFollow'), t('Switch to the raided channel when the streamer raids.')),
+          row(t('Raid cancel delay'), delayBtn, t('Time to press B before Lurkbox follows a raid.')),
+        ],
+        // The chat rows start with their own "Chat" heading; the tab says it already.
+        chat: () => chatSettingsRows({ row, rerender, pickRow }).filter((n, i) => !(i === 0 && n && n.tagName === 'H2')),
+        general: () => [
+          goLiveRows({ row }),
+          H(t('Lists')),
           row(t('Live channels sort'), pickRow('liveSort', t('Live channels sort'), LIVE_SORTS.map((x) => (x.value === 'viewers' ? { ...x, label: t('{label} (default)', { label: x.label }) } : x))), t('Order of the Live section on Following. Y there cycles it too.')),
           row(t('Offline channels sort'), pickRow('followSort', t('Offline channels sort'), SORTS.map((x) => (x.value === 'recent' ? { ...x, label: t('{label} (default)', { label: x.label }) } : x))), t('Order of the Offline section on Following. Y there cycles it too.')),
+          row(t('Refresh live lists'), pickRow('refreshInterval', t('Refresh live lists every'), [10, 15, 30, 60].map((v) => ({ value: v, label: `${v} s` })))),
+          row(t('Continue watching row'), toggle('continueWatchingOn'), t('Videos you started but didn\'t finish, at the top of Following (per account). Off hides the row; the player still offers to resume.')),
+          H(t('History')),
           row(t('Search history'), toggle('searchHistoryOn'), t('Remember your searches (per account) and show them when you open Search. Off stops remembering; what is already saved stays until you clear it.')),
           row(t('Clear search history'), button(t('Clear'), () => {
             const id = state.auth.user && state.auth.user.id;
@@ -221,29 +258,60 @@ export function settingsView() {
             if (!n) { toast(t('No search history for this account')); return; }
             confirmDialog({ title: t('Clear search history?'), message: n === 1 ? t('1 recent search of this account.') : t('{n} recent searches of this account.', { n }), yes: t('Clear'), onYes: async () => { await saveSettings({ searchHistory: clearSearches(state.settings.searchHistory, id) }); toast(t('Search history cleared')); } });
           }, { class: 'clear-search-history' }), t('Removes the recent searches of the account you are signed in with.')),
-          row(t('Continue watching row'), toggle('continueWatchingOn'), t('Videos you started but didn\'t finish, at the top of Following (per account). Off hides the row; the player still offers to resume.')),
           window.lurkbox.resumeClear ? row(t('Clear watch history'), button(t('Clear'), () => {
             confirmDialog({ title: t('Clear watch history?'), message: t('Forgets where you stopped in every video, for this account. Continue watching starts empty.'), yes: t('Clear'), onYes: async () => { await window.lurkbox.resumeClear().catch(() => false); toast(t('Watch history cleared')); } });
           }, { class: 'clear-watch-history' }), t('Removes the saved positions of the account you are signed in with.')) : null,
           window.lurkbox.whispersLoad && state.auth.signedIn ? row(t('Clear whispers'), button(t('Clear'), () => {
             confirmDialog({ title: t('Clear whispers?'), message: t('Deletes every whisper Lurkbox has kept on this device for this account. Twitch keeps its own copy.'), yes: t('Clear'), onYes: async () => { await whispers().clear(); toast(t('Whispers cleared')); } });
           }, { class: 'clear-whispers' }), t('Whispers are kept on this device only (at most 50 conversations of 200 messages), per account.')) : null,
-          row(t('Refresh live lists'), pickRow('refreshInterval', t('Refresh live lists every'), [10, 15, 30, 60].map((v) => ({ value: v, label: `${v} s` })))),
-          row(t('Hide chat and controls when Lurkbox isn\'t focused'), toggle('videoOnlyUnfocused'), t('Shows just the video while another app (e.g. a game under Floater) has focus.')),
-          goLiveRows({ row }),
-          state.info.pip ? row(t('Picture-in-picture when leaving the app'), toggle('pipOnLeave'), t('While a video plays, going home or switching apps keeps it playing in a small window.')) : null,
-          row(t('Confirm before exiting'), toggle('confirmExit'), t('B on the home screen exits Lurkbox.')),
+          H(t('Controller and sounds')),
           row(t('Navigation sounds'), toggle('navSounds'), t('Quiet ticks when you move, select and go back with the controller.')),
           row(t('Sound volume'), pickRow('navSoundVolume', t('Sound volume'), [{ value: 30, label: t('Subtle') }, { value: 60, label: t('Normal') }, { value: 90, label: t('Loud') }])),
-          row(t('Follow raids'), toggle('raidFollow'), t('Switch to the raided channel when the streamer raids.')),
-          row(t('Raid cancel delay'), delayBtn, t('Time to press B before Lurkbox follows a raid.')),
-          row(t('Skip content warnings'), toggle('skipContentGate'), t('Click through the player\'s "Start watching" gate.')),
+          row(t('Confirm before exiting'), toggle('confirmExit'), t('B on the home screen exits Lurkbox.')),
+          row(t('Hide chat and controls when Lurkbox isn\'t focused'), toggle('videoOnlyUnfocused'), t('Shows just the video while another app (e.g. a game under Floater) has focus.')),
           row(t('Controller input when unfocused'), toggle('inputWhenUnfocused'), t('Leave off so a game under Floater does not also drive Lurkbox.')),
           row(t('Quit Lurkbox'), button(t('Quit'), () => confirmDialog({ title: t('Quit Lurkbox?'), message: '', yes: t('Quit'), onYes: () => window.lurkbox.quit() }))),
-          el('h2', { class: 'section-title settings-section', id: 'settings-about' }, t('About')),
+        ],
+        about: () => [
+          el('span', { id: 'settings-about' }),
           row(t('Version'), el('div', { class: 'setting-value version' }, `Lurkbox ${state.info.version}`)),
           hasUpdates() ? row(t('Check for updates'), toggle('checkUpdates'), t('Looks for a newer Lurkbox on GitHub when it starts and once a day. No account or device details are sent.')) : null,
-          hasUpdates() ? row(t('Updates'), updateRow()) : null));
+          hasUpdates() ? row(t('Updates'), updateRow()) : null,
+        ],
+      };
+
+      // Tabs: the same strip as the channel page. LT/RT (LB/RB switch the top sections here), a swipe on a phone, or
+      // the tabs themselves; the last tab is kept for the session.
+      const tabs = el('div', { class: 'channel-tabs settings-tabs', role: 'tablist', 'aria-label': t('Settings') });
+      const body = el('div', { class: 'settings', role: 'tabpanel' });
+      const tabButtons = new Map();
+      for (const tb of settingsTabs()) {
+        const b = button(tb.label, () => view.showTab(tb.value), { class: 'channel-tab', role: 'tab', dataset: { focusKey: `settings-tab-${tb.value}`, tab: tb.value } });
+        tabButtons.set(tb.value, b);
+        tabs.append(b);
+      }
+      const view = this;
+      view.showTab = (value, { focusTab = false } = {}) => {
+        view.tab = validTab(value);
+        lastTab = view.tab;
+        for (const [k, b] of tabButtons) {
+          b.classList.toggle('selected', k === view.tab);
+          b.setAttribute('aria-selected', k === view.tab ? 'true' : 'false');
+        }
+        body.dataset.tab = view.tab;
+        body.replaceChildren(...SECTIONS[view.tab]().filter(Boolean));
+        if (focusTab) {
+          const scroller = host.closest('#content');
+          if (scroller) scroller.scrollTop = 0;
+          focusEl(tabButtons.get(view.tab), { instant: true });
+        }
+      };
+      host.append(
+        el('header', { class: 'view-header' }, el('h1', {}, t('Settings')), hint(t('{LT}/{RT} tabs'), 'hint settings-hint')),
+        banner || '',
+        tabs,
+        body);
+      view.showTab(view.tab);
     },
   };
 }

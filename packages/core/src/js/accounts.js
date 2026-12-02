@@ -40,7 +40,7 @@ export function accountMenu(nav) {
     onPick: (v) => {
       if (v === '__whispers') nav.goTop('whispers');
       else if (v === '__add') addAccount();
-      else if (v === '__manage') nav.goTop('settings');
+      else if (v === '__manage') nav.openSettings('account');
       else switchTo(v);
     },
   });
