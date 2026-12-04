@@ -760,6 +760,10 @@ app.on('browser-window-created', (_e, win) => {
       await waitFor('the overlay', "!document.getElementById('player-overlay').hidden");
       await settle();
       await shoot('phone-player');
+      // A swipe left on a chat message replies to it: the message box opens with "Replying to @name".
+      const at = await js("(() => { const m = [...document.querySelectorAll('#chat .chat-list > .chat-msg[data-uid]:not(.chat-card)')].filter((n) => /^demo-/.test(n.dataset.id || '')).pop(); m.scrollIntoView({ block: 'center' }); const r = m.getBoundingClientRect(); return [r.left + r.width * 0.75, r.top + r.height / 2]; })()");
+      await swipe(at[0], at[1], at[0] - 200, at[1] + 4);
+      await waitFor('the reply from a swipe', "(() => { const r = document.querySelector('#chat .cm-reply'); return r && !r.hidden && /Replying to @/.test(r.textContent); })()", 5000);
     },
     async 'phone-clip'() {
       // A clip from the channel's Clips tab: double tap the right half seeks +10 s, the seek bar drags, swipe down closes.

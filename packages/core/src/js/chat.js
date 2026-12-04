@@ -14,7 +14,7 @@ import { CheermoteCache, cheerParts } from './chat-cheers.js';
 import { openMentions, mentionsButton } from './mentions-ui.js';
 import { atParts } from './chat-meta.js';
 import { msgMeta, stripReplyPrefix, noticeEvent, clearEvent, userStateEvent, fmtDuration, mentionsYou, parseHighlightWords } from './chat-meta.js';
-import { renderParts, renderBadges, applyPaint, attachChatTips } from './chat-render.js';
+import { renderParts, renderBadges, applyPaint, attachChatTips, tipTarget } from './chat-render.js';
 import { toast } from './ui.js';
 import { hideFromChat } from './social.js';
 import { blocks, refreshBlocks } from './social-ui.js';
@@ -229,12 +229,21 @@ export class Chat {
     }, { passive: true });
     this.list.addEventListener('pointerleave', endHover);
     attachChatTips(this.list);
-    // A click or tap on a name (or A on a picked line, player.js) opens the user card: View channel, Block.
+    // A click or tap on a message (or A on a picked line, player.js) opens the user card: Reply, Add to quick chat,
+    // View channel, Block. Anywhere on the line, except what has its own action there: an emote or badge (its name
+    // tip), the "Replying to" line (jumps to the original), a link, and text being selected with the mouse.
     this.onUser = null;
     this.list.addEventListener('click', (e) => {
-      const nick = e.target.closest && e.target.closest('.chat-nick');
-      const msg = nick && nick.closest('.chat-msg');
-      if (msg && this.onUser) { e.stopPropagation(); this.openUser(msg); }
+      const msg = e.target.closest && e.target.closest('.chat-msg');
+      if (!msg || !this.onUser) return;
+      if (!e.target.closest('.chat-nick')) {
+        // A finger near an emote or badge gets its tip (the same 22 px reach as the tip); a mouse only right on one.
+        const onTip = e.pointerType === 'touch' ? tipTarget(msg, e.clientX, e.clientY) : e.target.closest('.emote, .emote-stack, .chat-badge');
+        if (e.target.closest('.chat-reply, a') || onTip) return;
+        const sel = window.getSelection && window.getSelection();
+        if (sel && !sel.isCollapsed && String(sel).trim()) return;
+      }
+      if (this.openUser(msg)) e.stopPropagation();
     });
     // Blocked users' messages leave the list as soon as you block them (and new ones are dropped in onMessage).
     blocks.subscribe(() => this.dropBlocked());
@@ -798,6 +807,17 @@ export class Chat {
         holder.append(b);
       }
     }
+  }
+
+  /**
+   * What replying to a message node needs ({ id, name, text, userId }), or null when it can't be replied to: a replay,
+   * your own copy that Twitch hasn't confirmed yet, or a line without a user (a notice).
+   */
+  replyFor(msg) {
+    const nick = msg && msg.querySelector('.chat-nick');
+    const id = (msg && msg.dataset.id) || '';
+    if (!nick || !msg.dataset.uid || this.replayKey || !id || id.startsWith('local-')) return null;
+    return { id, name: nick.textContent, text: msg.dataset.text || '', userId: msg.dataset.uid };
   }
 
   /** The user of a message node → the user card (onUser). */

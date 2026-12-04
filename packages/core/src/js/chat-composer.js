@@ -3,6 +3,7 @@
 // "Send a message" control focuses it and opens a keyboard (keyboardFor: Steam's, else the built-in one); a
 // physical keyboard types straight in. Enter (or A on Send) sends, B leaves.
 import { el, toast } from './ui.js';
+import { hint } from './input.js';
 import { icon } from './icons.js';
 import { focusEl, moveFocus } from './focus.js';
 import { keyboardFor } from './text-entry.js';
@@ -48,7 +49,9 @@ export class Composer {
     this.replyText = el('span', { class: 'cm-reply-text' });
     this.replyBar = el('div', { class: 'cm-reply', hidden: true }, this.replyText,
       el('button', { type: 'button', class: 'cm-reply-x', 'aria-label': 'Cancel reply', title: 'Cancel reply', tabindex: '-1', onclick: () => this.setReply(null) }, '✕'));
-    this.node = el('div', { class: 'chat-composer', hidden: true }, this.replyBar, el('div', { class: 'cm-meta' }, this.note, this.counter), this.row);
+    // With a controller or the keyboard: how to reply to someone (Up picks a line, X replies). Hidden while replying.
+    this.pickHint = chat ? hint('{UP} pick a message to reply', 'hint cm-pick-hint') : null;
+    this.node = el('div', { class: 'chat-composer', hidden: true }, this.replyBar, el('div', { class: 'cm-meta' }, this.pickHint, this.note, this.counter), this.row);
     this.input.addEventListener('input', () => this.updateCounter());
     // While typing, the player's "video only when unfocused" mode leaves the chat alone (Steam's keyboard can take focus).
     this.node.addEventListener('focusin', () => document.body.classList.add('composing'));
@@ -65,6 +68,7 @@ export class Composer {
   setReply(r) {
     this.reply = r && r.id ? r : null;
     this.replyBar.hidden = !this.reply;
+    if (this.pickHint) this.pickHint.hidden = !!this.reply;
     this.replyText.textContent = this.reply ? `Replying to @${this.reply.name}: ${this.reply.text}` : '';
   }
 

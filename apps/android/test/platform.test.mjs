@@ -449,7 +449,8 @@ function goLiveNative() {
     ...mockNative(),
     calls2: calls,
     addListener(name, fn) { (listeners[name] = listeners[name] || []).push(fn); return Promise.resolve({ remove() {} }); },
-    fire(name, data) { for (const fn of listeners[name] || []) fn(data); },
+    fire(name, data) { if (name === 'openChannel' && data && data.channel) pending = data; for (const fn of listeners[name] || []) fn(data); },
+    setPending(d) { pending = d; },
     takeOpenRequest: async () => { const r = pending || {}; pending = null; return r; },
     goLiveStatus: async () => state,
     goLiveSet: async ({ enabled, mode }) => { calls.push(['set', enabled, mode]); state = { ...state, enabled, ...(mode ? { mode } : {}) }; return state; },
@@ -482,14 +483,22 @@ test('go-live: left out without the native side; a bad native answer reads as of
 
 test('open requests: a notification tapped before the page was ready, then one while it runs', async () => {
   const native = goLiveNative();
-  const platform = createPlatform({ fetch: makeNativeFetch(mockHttp([])), prefs: mockPrefs(), app: mockApp(), native, qrSvg: () => '', version: '1.0.0', setInterval: () => 0 });
+  const app = mockApp();
+  const platform = createPlatform({ fetch: makeNativeFetch(mockHttp([])), prefs: mockPrefs(), app, native, qrSvg: () => '', version: '1.0.0', setInterval: () => 0 });
   assert.deepEqual(await platform.openReady(), { channel: 'slowfoxruns', name: 'SlowFoxRuns' });
   assert.equal(await platform.openReady(), null, 'taken once');
   const got = [];
   platform.onOpenChannel((r) => got.push(r));
   native.fire('openChannel', { channel: 'pixelpaws', name: 'PixelPaws' });
+  await flush();
   native.fire('openChannel', { nope: 1 });
+  await flush();
   assert.deepEqual(got, [{ channel: 'pixelpaws', name: 'PixelPaws' }]);
+  // A request the event missed is taken when the app comes back to the front.
+  native.setPending({ channel: 'quietcat', name: 'QuietCat' });
+  app.fire('appStateChange', { isActive: true });
+  await flush();
+  assert.deepEqual(got.map((r) => r.channel), ['pixelpaws', 'quietcat']);
   const { platform: plain } = setup();
   assert.equal(await plain.openReady(), null, 'no native side: nothing to open');
 });

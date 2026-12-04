@@ -96,9 +96,11 @@ public class MainActivity extends BridgeActivity {
         data.put("channel", login.toLowerCase(java.util.Locale.ROOT));
         data.put("name", name == null || name.length() > 64 ? login : name);
         intent.removeExtra(GoLive.EXTRA_LOGIN); // not again after a rotation or a restore
-        if (!LurkboxNativePlugin.emitIfListening("openChannel", data)) {
-            synchronized (MainActivity.class) { pendingOpen = data; }
-        }
+        // Kept until the page takes it (takeOpenRequest), so it is never lost: the event only tells a running page to
+        // take it now; a page that isn't listening yet takes it when it starts or comes to the front.
+        synchronized (MainActivity.class) { pendingOpen = data; }
+        boolean told = LurkboxNativePlugin.emitIfListening("openChannel", data);
+        android.util.Log.i("Lurkbox", "[open] channel from a notification" + (told ? "" : " (kept for the page)"));
     }
 
     @Override

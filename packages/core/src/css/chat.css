@@ -63,3 +63,10 @@ body {
 /* A name opens the user card (social-ui.js); a line picked with the D-pad from the message box. */
 .chat-msg[data-uid] .chat-nick { cursor: pointer; }
 .chat-msg.picked { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 0.3rem; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* Replying: what X and A do on a picked line, and how to pick one from the message box (controller and keyboard only;
+   a mouse or a finger taps the message, or swipes it left). */
+.chat-msg .pick-hint { float: right; margin: 0 0 0 0.6rem; font-size: 0.8em; color: var(--fg); opacity: 0.85; }
+.cm-pick-hint { font-size: 0.8rem; margin-right: auto; }
+body:not(.input-pad):not(.input-keyboard) .cm-pick-hint { display: none; }
+body.input-touch .chat-msg .pick-hint { display: none; }
