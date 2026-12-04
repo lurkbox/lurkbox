@@ -82,6 +82,9 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.7" date="2026-12-03">
+      <description><p>Replying in chat is easier to find: tap or click any message, swipe a message left on a touchscreen, or X on a picked line with a controller. Android: a tapped go-live notification always opens its stream.</p></description>
+    </release>
     <release version="0.3.6" date="2026-12-02">
       <description><p>Phones and tablets: Twitch chat style below the video and in the swiped-in chat, pull-to-refresh on Search, and swipes between the bottom tabs.</p></description>
     </release>
