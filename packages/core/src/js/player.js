@@ -128,7 +128,7 @@ export class Player {
     this.chat.onUser = (u, message) => openUserCard(u, {
       openChannel: (x) => { this.nav.closePlayer(); this.nav.openChannel({ login: x.login, id: x.id, name: x.name }); },
       message,
-      onReply: (r) => { if (this.linePick) this.endLinePick({ toComposer: false }); this.composer.setReply(r); this.openComposer(); },
+      onReply: (r) => this.replyTo(r),
       onQuickChat: (text) => addMessageToQuickChat(text, this.current && this.current.kind === 'live' && (this.current.userId || this.chat.roomId)
         ? { id: String(this.current.userId || this.chat.roomId), login: this.current.login, name: this.current.name } : null),
     });
@@ -2026,10 +2026,19 @@ export class Player {
         else if (dir === 'right' && sideways() && this.chatOn) this.toggleChat();
       },
     });
-    // The chat panel itself: a swipe right puts it away (phone held sideways).
+    // The chat panel itself: a swipe left on a message replies to it (like other chat apps); a swipe right puts the
+    // panel away (phone held sideways).
     bindPointerGestures(this.chatPanel, {
       skip: (e) => !!e.target.closest('input, button'),
-      onSwipe: (dir) => { if (this.active && dir === 'right' && sideways() && this.chatOn) this.toggleChat(); },
+      onSwipe: (dir, s) => {
+        if (!this.active) return;
+        if (dir === 'left') {
+          const msg = s.target && s.target.closest && s.target.closest('.chat-list .chat-msg[data-uid]');
+          if (msg && this.current && this.current.kind === 'live') this.replyToLine(msg);
+          return;
+        }
+        if (dir === 'right' && sideways() && this.chatOn) this.toggleChat();
+      },
     });
   }
 
@@ -2162,12 +2171,39 @@ export class Player {
     return true;
   }
 
+  /** Reply to a chat message ({ id, name, text, userId }): the message box opens with "Replying to @name". */
+  replyTo(r) {
+    if (this.linePick) this.endLinePick({ toComposer: false });
+    this.composer.setReply(r);
+    this.openComposer();
+  }
+
+  /** Reply straight from a message node (X on a picked line, a swipe left on it); a toast says why not when it can't. */
+  replyToLine(node) {
+    if (!state.auth.signedIn) { toast('Sign in to reply', 2500); return false; }
+    if (state.settings.chatStyle === 'twitch') return false;
+    const r = this.chat.replyFor(node);
+    if (!r) { toast('Can\'t reply to that message', 2000); return false; }
+    node.classList.remove('flash');
+    void node.offsetWidth; // restart the flash
+    node.classList.add('flash');
+    this.replyTo(r);
+    return true;
+  }
+
   pickableLines() { return [...this.chatPanel.querySelectorAll('.chat-list .chat-msg[data-uid]')].filter((n) => n.dataset.uid); }
 
   setLinePick(node) {
-    if (this.linePick) this.linePick.classList.remove('picked');
+    if (this.linePick) { this.linePick.classList.remove('picked'); if (this.pickHint) this.pickHint.remove(); }
     this.linePick = node;
-    if (node) { node.classList.add('picked'); node.scrollIntoView({ block: 'nearest' }); }
+    if (node) {
+      node.classList.add('picked');
+      // What A and X do on it, on the line itself (Reply only where it can be replied to).
+      const canReply = !!(state.auth.signedIn && this.chat.replyFor(node));
+      this.pickHint = hint(canReply ? '{X} reply · {A} more' : '{A} more', 'hint pick-hint');
+      node.append(this.pickHint);
+      node.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   endLinePick({ toComposer = true } = {}) {
@@ -2191,6 +2227,7 @@ export class Player {
       return true;
     }
     if (action === A) { this.chat.openUser(this.linePick); return true; }
+    if (action === X) { this.replyToLine(this.linePick); return true; }
     if (action === B || action === Y || action === LEFT || action === RIGHT) { this.endLinePick(); return true; }
     if (action === START) { this.endLinePick({ toComposer: false }); return false; }
     return true;

@@ -125,6 +125,23 @@ app.on('browser-window-created', (_e, win) => {
       if (await js("!document.querySelector('#chat .cm-reply').hidden")) throw new Error('the reply bar stayed after sending');
       log(`replied to ${target || 'a chatter'}`);
 
+      // Easier to find: a click on the message's text (not only the name) opens the same card.
+      const other = "[...document.querySelectorAll('#chat .chat-list > .chat-msg[data-uid]:not(.chat-card)')].filter((n) => n.dataset.uid && !n.classList.contains('own') && /^demo-/.test(n.dataset.id) && n.querySelector(':scope > .chat-text') && n.querySelector('.chat-nick')).pop()";
+      await js(`(() => { const t = ${other}.querySelector(':scope > .chat-text'); const r = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); return true; })()`);
+      await waitFor('the user card from the text', "!!document.querySelector('.user-card-modal [data-focus-key=uc-reply]')", 5000);
+      await js('__pad.press("B")');
+      await waitFor('the card closed', "!document.querySelector('.user-card-modal')", 5000);
+      // A controller: Up from the message box picks a line, which says X replies; X opens the reply straight away.
+      // (The on-screen keyboard from typing the reply may still be up: B closes it first.)
+      for (let i = 0; i < 3 && (await js("!!document.querySelector('.osk-key')")); i++) { await js('__pad.press("B")'); await new Promise((r) => setTimeout(r, 300)); }
+      if (!(await js('window.__lurkbox.player.startLinePick()'))) throw new Error('no line to pick');
+      await waitFor('the pick hint', "(() => { const h = document.querySelector('#chat .chat-msg.picked .pick-hint'); return !!h && /reply/.test(h.textContent); })()", 5000);
+      await js('__pad.press("X")');
+      await waitFor('the reply bar from X', "(() => { const r = document.querySelector('#chat .cm-reply'); return r && !r.hidden && /Replying to @/.test(r.textContent); })()", 5000);
+      if (await js("!!document.querySelector('#chat .chat-msg.picked')")) throw new Error('the line stayed picked after X');
+      await js('window.__lurkbox.player.composer.setReply(null); true');
+      log('a click on the text opens the card; X on a picked line replies');
+
       // Add to quick chat (this channel).
       const before = await js('JSON.stringify(window.__lurkbox.state.settings.quickChat.channels)');
       await js("window.__lurkbox.player.chat.openUser([...document.querySelectorAll('#chat .chat-list > .chat-msg[data-uid]')].filter((n) => n.dataset.uid && !n.classList.contains('own') && n.dataset.text).pop()); true");
