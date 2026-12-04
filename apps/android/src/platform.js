@@ -251,12 +251,23 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
       if (h && h.catch) h.catch(() => {});
     } catch { /* no events: the window still works, without its button */ }
   }
-  // Go-live notifications (GoLive.java): a tapped one opens its channel (openChannel now, takeOpenRequest at start).
+  // Go-live notifications (GoLive.java): a tapped one opens its channel. The request waits natively until taken
+  // (takeOpenRequest): at start (openReady), when the openChannel event says one arrived, and when the app comes back
+  // to the front, so a request the event missed still opens.
+  const takeOpen = async () => {
+    if (!native.takeOpenRequest) return null;
+    try {
+      const r = await native.takeOpenRequest();
+      return r && typeof r.channel === 'string' && r.channel ? { channel: r.channel, name: r.name || r.channel } : null;
+    } catch { return null; }
+  };
+  const pullOpen = () => takeOpen().then((r) => { if (r) bus.emit('open', r); });
+  let openReadyDone = false; // before the page asked (openReady), the request is left for it
   if (native.addListener) {
     try {
-      const h = native.addListener('openChannel', (d) => { if (d && typeof d.channel === 'string') bus.emit('open', { channel: d.channel, name: d.name || d.channel }); });
+      const h = native.addListener('openChannel', () => { if (openReadyDone) pullOpen(); });
       if (h && h.catch) h.catch(() => {});
-    } catch { /* no events: the channel still opens when the app starts from the notification */ }
+    } catch { /* no events: the channel still opens at start or when the app comes back */ }
   }
   const goLiveMembers = native.goLiveStatus ? {
     goLiveStatus: () => native.goLiveStatus().then(goLiveState),
@@ -274,6 +285,7 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
     // The core's "window focus": the app in front (resumed) or not (paused, home screen, another app).
     app.addListener('appStateChange', (st) => {
       const active = !!(st && st.isActive);
+      if (active && openReadyDone) pullOpen(); // a notification tapped while the app was in the background
       hiddenSince = active ? null : (hiddenSince || Date.now());
       bus.emit('focus', active);
     });
@@ -460,13 +472,7 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
     ...goLiveMembers,
 
     // ---- open requests (a tapped go-live notification) ----
-    openReady: async () => {
-      if (!native.takeOpenRequest) return null;
-      try {
-        const r = await native.takeOpenRequest();
-        return r && typeof r.channel === 'string' && r.channel ? { channel: r.channel, name: r.name || r.channel } : null;
-      } catch { return null; }
-    },
+    openReady: async () => { const r = await takeOpen(); openReadyDone = true; return r; },
     onOpenChannel: on('open'),
 
     // ---- predictions and polls (shared/predictions.js) ----
