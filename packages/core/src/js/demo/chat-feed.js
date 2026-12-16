@@ -65,7 +65,9 @@ function base(channel, roomId, n) {
 const tagLine = (tags) => Object.entries(tags).map(([k, v]) => `${k}=${tagEsc(v)}`).join(';');
 
 // Every fourth message is one of these, in turn, so demo chat (and the smoke tests) shows every kind of message.
-const SPECIALS = ['reply', 'streak', 'mention', 'announcement', 'first', 'resub', 'highlighted', 'cheer', 'raid'];
+// A second channel's room for the Shared Chat messages (a demo channel's id).
+const SHARED_ROOM_ID = '7100002';
+const SPECIALS = ['reply', 'streak', 'mention', 'announcement', 'first', 'resub', 'highlighted', 'cheer', 'raid', 'hype', 'shared'];
 
 /** The n-th demo chat message for a channel, as an IRC line (deterministic). */
 export function chatLine(channel, roomId, n) {
@@ -85,6 +87,8 @@ export function chatLine(channel, roomId, n) {
     case 'resub': return notice({ 'msg-id': 'resub', 'msg-param-cumulative-months': '12', 'msg-param-sub-plan': '1000', 'system-msg': `${b.nick} subscribed at Tier 1. They've subscribed for 12 months!` }, 'a whole year already');
     case 'highlighted': return priv({ ...b.tags, 'msg-id': 'highlighted-message' }, 'this one is highlighted with channel points');
     case 'cheer': return priv({ ...b.tags, bits: '100' }, 'Cheer100 great stream');
+    case 'hype': return priv({ ...b.tags, 'pinned-chat-paid-amount': '500', 'pinned-chat-paid-exponent': '2', 'pinned-chat-paid-currency': 'USD', 'pinned-chat-paid-level': 'THREE', 'pinned-chat-paid-is-system-message': '0' }, 'keep it up, this run is great');
+    case 'shared': return priv({ ...b.tags, 'source-room-id': SHARED_ROOM_ID, 'source-id': `src-${b.tags.id}` }, 'hello from the other channel!');
     case 'raid': return notice({ 'msg-id': 'raid', 'msg-param-viewerCount': '42', 'system-msg': `42 raiders from ${b.nick} have joined!` }, '');
     default: return priv(b.tags, b.text);
   }

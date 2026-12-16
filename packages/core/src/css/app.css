@@ -565,7 +565,19 @@ body.mini-player #player-stage:hover .mini-restore { display: block; }
 .chat-msg.mention { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0.25rem 0 0 var(--accent); border-radius: 0.3rem; padding: 0.15rem 0.4rem 0.15rem 0.55rem; }
 .chat-msg.hl-msg { background: color-mix(in srgb, var(--ann-purple) 24%, transparent); box-shadow: inset 0.25rem 0 0 var(--ann-purple); border-radius: 0.3rem; padding: 0.15rem 0.4rem 0.15rem 0.55rem; }
 .chat-msg.first-msg { box-shadow: inset 0.25rem 0 0 var(--ok); padding-left: 0.55rem; }
-.chat-msg.paid-msg { background: color-mix(in srgb, var(--warn) 18%, transparent); box-shadow: inset 0.25rem 0 0 var(--warn); border-radius: 0.3rem; padding: 0.15rem 0.4rem 0.15rem 0.55rem; }
+/* Hype Chat: coloured by its level like twitch.tv (1–2 blue, 3–4 green, 5–6 yellow, 7–8 orange, 9–10 red). */
+.chat-msg.paid-msg { --paid: var(--warn); background: color-mix(in srgb, var(--paid) 20%, transparent); box-shadow: inset 0.25rem 0 0 var(--paid); border-radius: 0.3rem; padding: 0.15rem 0.4rem 0.15rem 0.55rem; }
+.chat-msg.paid-l1, .chat-msg.paid-l2 { --paid: var(--ann-blue); }
+.chat-msg.paid-l3, .chat-msg.paid-l4 { --paid: var(--ann-green); }
+.chat-msg.paid-l7, .chat-msg.paid-l8 { --paid: var(--ann-orange); }
+.chat-msg.paid-l9, .chat-msg.paid-l10 { --paid: var(--live); }
+.chat-msg.paid-msg > .chat-label { color: var(--fg); }
+/* The pinned Hype Chat above the list (chat.pinHype). */
+.chat-pinned { position: relative; flex: none; margin: 0.4rem 0.6rem 0; padding-right: 2rem; border-radius: 0.4rem; background: var(--chat-bg); box-shadow: 0 0.2rem 0.8rem var(--shadow); }
+.chat-pinned[hidden] { display: none; }
+.chat-pinned .chat-msg { margin: 0; }
+.chat-pinned-close { position: absolute; top: 0.2rem; right: 0.2rem; width: 1.8rem; height: 1.8rem; border: 0; border-radius: 50%; background: transparent; color: var(--fg-dim); font-weight: 800; cursor: pointer; }
+.src-badge { border-radius: 50%; }
 .chat-msg.anim-msg { background: color-mix(in srgb, var(--ann-blue) 18%, transparent); border-radius: 0.3rem; padding: 0.15rem 0.4rem; }
 /* Power-ups' message effects (Twitch's animation-id): a slow moving gradient behind the message. */
 .chat-msg.anim-simmer, .chat-msg.anim-rainbow-eclipse, .chat-msg.anim-cosmic-abyss { background-size: 300% 100%; animation: anim-msg 6s linear infinite; }
