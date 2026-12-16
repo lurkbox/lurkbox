@@ -8,3 +8,11 @@ test('full screen: the player hides the bars unless its Fullscreen turned them b
   assert.equal(wantImmersive({ playerOn: false, playerHide: true, appFullscreen: false }), false);
   assert.equal(wantImmersive({ playerOn: false, playerHide: false, appFullscreen: true }), true);
 });
+
+test('the player\'s Fullscreen: upright it turns the screen sideways, then back; sideways it toggles the bars', async () => {
+  const { fullscreenAction } = await import('../src/js/immersive.js');
+  assert.equal(fullscreenAction({ rotated: false, portrait: true }), 'rotate');
+  assert.equal(fullscreenAction({ rotated: true, portrait: false }), 'unrotate');
+  assert.equal(fullscreenAction({ rotated: true, portrait: true }), 'unrotate');
+  assert.equal(fullscreenAction({ rotated: false, portrait: false }), 'bars');
+});
