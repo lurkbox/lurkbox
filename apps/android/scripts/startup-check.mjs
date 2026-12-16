@@ -13,7 +13,7 @@ const [apk, shot] = process.argv.slice(2);
 if (!apk) { console.error('usage: startup-check.mjs <app.apk> [screenshot.png]'); process.exit(2); }
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const adbTry = (...args) => { const r = spawnSync('adb', args, { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; };
+const adbTry = (...args) => { const r = spawnSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return r.status === 0 ? r.stdout.trim() : ''; };
 // Errors that aren't Lurkbox's: Capacitor's own script injects the safe-area variables before the page has an
 // element to put them on (harmless: touch.css falls back to env(safe-area-inset-*)).
 const KNOWN = [/Error injecting safe area CSS/];
@@ -91,7 +91,21 @@ try {
 
   const pid = await waitFor('the app process', () => adbTry('shell', 'pidof', APP_ID), 60_000);
   console.log(`running, pid ${pid}`);
-  const page = await waitFor('the app page', () => findPage(), 60_000);
+  // Right after boot the emulator can still update the WebView package, and that kills apps using it ("stop
+  // com.google.android.webview due to start failure"); the process may come back for a broadcast, without the
+  // activity. Not Lurkbox's fault: start the activity again.
+  let relaunched = 0;
+  const page = await waitFor('the app page', async () => {
+    try { return await findPage(); } catch (e) {
+      const top = adbTry('shell', 'dumpsys', 'activity', 'activities').split('\n').find((l) => /ResumedActivity/.test(l)) || '';
+      if (!top.includes(APP_ID) && relaunched < 3) {
+        relaunched++;
+        console.log(`Lurkbox is not in front (${top.trim() || 'nothing resumed'}): starting it again`);
+        adbTry('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`);
+      }
+      throw e;
+    }
+  }, 90_000);
   console.log(`page ${page.url}`);
 
   // Started: main.js ran up to buildRail() (the rail has entries) and a screen was drawn into #content.
@@ -156,18 +170,40 @@ try {
   console.log('full screen: on and off');
 
   // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
-  adb('shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
+  const before = await evalPage('performance.timeOrigin');
+  // What opens and closes the player from here on, for the failure report (a flake seen a few times, not reproduced).
+  await evalPage(`(() => { const p = window.__lurkbox.player; window.__trace = [];
+    const t0 = performance.now(); const log = (what) => window.__trace.push(Math.round(performance.now() - t0) + 'ms ' + what + ' ' + (new Error().stack || '').split('\\n').slice(2, 7).join(' < '));
+    for (const k of ['close', 'openLive', 'show']) { const f = p[k].bind(p); p[k] = (...a) => { log(k + ' ' + JSON.stringify(a[0] && a[0].login || '')); return f(...a); }; }
+    return true; })()`);
+  const started = adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
   const opened = await waitFor('the channel from the notification', async () => {
     const p = await evalPage('(() => { const p = window.__lurkbox.player; return p && p.current ? { active: !!p.active, login: p.current.login || null } : null; })()');
     if (p && p.active && p.login === 'twitch') return p;
     throw new Error(JSON.stringify(p));
-  }, 30_000);
+  }, 30_000).catch(async (e) => {
+    console.log(`am start: ${started.replace(/\n/g, ' | ')}`);
+    try {
+      const now = await evalPage(`(() => { const p = window.__lurkbox && window.__lurkbox.player; return {
+        reloaded: performance.timeOrigin !== ${before}, url: location.href, body: document.body.className,
+        visible: document.visibilityState, focus: document.hasFocus(),
+        player: p ? { active: !!p.active, current: p.current, hidden: p.screen && p.screen.hidden } : null,
+        videos: document.querySelectorAll('video').length, iframes: document.querySelectorAll('iframe').length,
+        fullscreen: !!document.fullscreenElement, trace: window.__trace }; })()`);
+      console.log(`page after the intent: ${JSON.stringify(now)}`);
+    } catch (e2) { console.log(`page after the intent: ${e2.message}`); }
+    try { console.log(`DevTools targets: ${JSON.stringify((await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).map((t) => `${t.type} ${t.url.slice(0, 60)}`))}`); } catch {}
+    console.log(`activity: ${adbTry('shell', 'dumpsys', 'activity', 'activities').split('\n').filter((l) => /mResumedActivity|ResumedActivity:|mFocusedApp|pinned|PIP|isInPictureInPicture/i.test(l)).map((l) => l.trim()).join(' | ')}`);
+    console.log(`open lines:\n${adbTry('logcat', '-d').split('\n').filter((l) => /\[open\]|Lurkbox|Capacitor\/Console/.test(l)).slice(-40).join('\n')}`);
+    throw e;
+  });
   console.log(`opened from a notification: ${JSON.stringify(opened)}`);
 } catch (e) {
   failed = e.message;
 } finally {
   if (shot) {
-    try { fs.writeFileSync(shot, execFileSync('adb', ['exec-out', 'screencap', '-p'])); console.log(`screenshot: ${shot}`); } catch {}
+    try { fs.writeFileSync(shot, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })); console.log(`screenshot: ${shot}`); } catch {}
+    try { fs.writeFileSync(shot.replace(/\.png$/, '') + '-logcat.txt', adbTry('logcat', '-d')); } catch {}
   }
   adbTry('forward', '--remove', `tcp:${PORT}`);
 }
@@ -178,7 +214,6 @@ if (failed) {
   if (errors.length) console.error(`\nWebView errors:\n${errors.join('\n')}`);
   const crash = adbTry('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:I', 'ActivityTaskManager:I', 'Lurkbox:*', 'Capacitor:*', 'Capacitor/Plugin:*', 'chromium:*');
   console.error(`\nlogcat (app, activities, crashes):\n${crash.split('\n').slice(-80).join('\n') || '(empty)'}`);
-  if (shot) { try { fs.writeFileSync(shot.replace(/\.png$/, '') + '-logcat.txt', adbTry('logcat', '-d')); } catch {} }
   process.exit(1);
 }
 console.log('\nPASS: Lurkbox started on Android');

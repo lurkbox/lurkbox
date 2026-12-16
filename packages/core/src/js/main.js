@@ -690,6 +690,7 @@ async function start() {
   // Channels opened from the Lurkbox Decky plugin (a clicked go-live toast; src/main/open-request.js).
   const openRequested = (r) => {
     if (!r || !r.channel) return;
+    console.info(`[open] ${r.channel}`);
     if (player.active && player.current && player.current.kind === 'live' && player.current.login === r.channel) return;
     nav.playChannel({ login: r.channel, name: r.name || r.channel });
   };
