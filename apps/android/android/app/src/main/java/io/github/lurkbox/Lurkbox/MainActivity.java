@@ -23,6 +23,9 @@ import android.webkit.CookieManager;
 import android.webkit.WebView;
 import androidx.annotation.RequiresApi;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.JSObject;
 import java.util.ArrayList;
@@ -73,6 +76,30 @@ public class MainActivity extends BridgeActivity {
             };
             ContextCompat.registerReceiver(this, pipReceiver, new IntentFilter(PIP_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED);
         }
+    }
+
+    /** Full screen (LurkboxNative.setImmersive): the status and navigation bars hidden, shown for a moment by a swipe. */
+    private boolean immersive = false;
+
+    void setImmersive(boolean on) {
+        runOnUiThread(() -> { immersive = on; applyImmersive(); });
+    }
+
+    private void applyImmersive() {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (immersive) {
+            c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            c.hide(WindowInsetsCompat.Type.systemBars());
+        } else {
+            c.show(WindowInsetsCompat.Type.systemBars());
+        }
+    }
+
+    /** Android can bring the bars back (a dialog, the keyboard, another app): hide them again on return. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && immersive) applyImmersive();
     }
 
     /** A channel to open from a go-live notification, kept until the page asks for it (LurkboxNative.takeOpenRequest). */
