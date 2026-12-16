@@ -249,6 +249,28 @@ test('follow: Twitch\'s button on the hidden channel page, confirmed by the flip
   assert.deepEqual(await platform.followChannel({ login: 'x y', action: 'follow' }), { ok: false, reason: 'invalid' });
 });
 
+test('categories: Twitch\'s button on the hidden category page; the list over native HTTP', async () => {
+  const seen = [];
+  const { platform, native } = setup({
+    respond: (kind, src) => {
+      seen.push(src);
+      if (!/ACT = "(follow|unfollow)"/.test(src)) return { state: native.following ? 'following' : 'not-following', clicked: false, flipped: false };
+      native.following = /ACT = "follow"/.test(src);
+      return { state: native.following ? 'following' : 'not-following', clicked: true, flipped: true };
+    },
+  });
+  assert.deepEqual(await platform.followCategory({ id: '26936', slug: 'music', name: 'Music', action: 'follow' }), { ok: true, following: true });
+  assert.deepEqual(native.pageOpens[0], { kind: 'category', url: 'https://www.twitch.tv/directory/category/music', width: 1280, height: 900 });
+  assert.ok(seen.some((x) => x.includes('const SLUG = "music"')));
+  assert.deepEqual(native.pageCloses, ['category']);
+  assert.deepEqual(await platform.followCategory({ id: '26936', slug: 'music', action: 'unfollow' }), { ok: false, reason: 'invalid' }, 'unfollow needs the confirmation');
+  assert.deepEqual(await platform.followCategory({ id: '26936', slug: 'music', action: 'unfollow', confirmed: true }), { ok: true, following: false });
+  // No slug and Twitch can't say (this rig's HTTP answers 404): nothing loads.
+  assert.deepEqual(await platform.followCategory({ id: '1', action: 'follow' }), { ok: false, reason: 'invalid' });
+  assert.equal(native.pageOpens.length, 2);
+  assert.equal((await platform.followedCategories('someuser')).ok, false, 'an HTTP error is "can\'t tell"');
+});
+
 test('follow: no session, busy, and the "open on twitch.tv" window', async () => {
   const out = setup({ signedIn: false });
   assert.deepEqual(await out.platform.followChannel({ login: 'a', action: 'follow' }), { ok: false, reason: 'no-session' });

@@ -2,8 +2,8 @@ import { el, button, toast } from '../ui.js';
 import { mascotEl } from '../mascot.js';
 import { hint } from '../input.js';
 import { state, saveSettings, onAccountRemoved } from '../state.js';
-import { tw, setFollowedCache, followedChannels, followsAge, usersByIds, lastLive, lastLiveKnown, ApiError } from '../api.js';
-import { KeyedGrid, streamCard, continueCard, errorState, listSort, sortChip, withGameHeaders, gameHeader } from '../grid.js';
+import { tw, setFollowedCache, followedChannels, followsAge, usersByIds, lastLive, lastLiveKnown, ApiError, followedCategories, onCategoryFollowsChanged } from '../api.js';
+import { KeyedGrid, streamCard, gameCard, continueCard, errorState, listSort, sortChip, withGameHeaders, gameHeader } from '../grid.js';
 import { pickFromList } from '../modal.js';
 import { focusEl, scrollToFocus } from '../focus.js';
 import { loadContinueWatching, scheduleRemoval, undoRemoval, UNDO_MS } from '../continue-watching.js';
@@ -11,6 +11,7 @@ import { LIVE_SORTS, sortStreams } from '../../shared/sorts.js';
 import { mergeFollows, sortOffline, SORTS, fmtAgo } from '../follows.js';
 import { Poller } from '../refresher.js';
 import { checkSubs, paintSubBadge, paintSubBadges } from '../social-ui.js';
+import { categoryStreamsView } from './categories.js';
 
 // Last data shown, per account, so coming back to Following paints instantly instead of flashing "Loading…".
 let lastShown = null;
@@ -48,7 +49,10 @@ export function followingView() {
   return {
     id: 'following',
     title: 'Following',
-    destroy() { if (poller) { poller.stop(); this.nav && this.nav.unregisterPoller(poller); } },
+    destroy() {
+      if (poller) { poller.stop(); this.nav && this.nav.unregisterPoller(poller); }
+      if (this.offCats) this.offCats();
+    },
     onPlayerClosed() { if (this.refreshCw) this.refreshCw(); },
     onAction(action) {
       if (action === 'X' && this.cwRemove && this.cwRemove()) return true; // X on a Continue watching card: remove it
@@ -76,11 +80,15 @@ export function followingView() {
         hint('{X} remove'), el('span', { class: 'cw-chip-touch' }, '✕ remove'));
       const cwTitle = el('h2', { class: 'section-title cw-title', hidden: true }, 'Continue watching ', cwChip);
       const cwGridEl = el('div', { class: 'grid cw-row hscroll', hidden: true });
+      // Followed categories (twitch.tv's own list): one sideways row under Live, only when there are some.
+      const catTitle = el('h2', { class: 'section-title cat-title', hidden: true }, 'Categories');
+      const catGridEl = el('div', { class: 'grid cat-row hscroll', hidden: true });
       host.append(
         el('header', { class: 'view-header' }, el('h1', {}, 'Following'), hint('{X} channel page'), status),
         cwTitle, cwGridEl,
         el('h2', { class: 'section-title live-title' }, 'Live ', liveSort.chip),
         liveGridEl, liveEmpty,
+        catTitle, catGridEl,
         el('h2', { class: 'section-title offline-title' }, 'Offline ', offChip.el),
         offGridEl);
       const cached = lastShown && lastShown.account === state.auth.active ? lastShown : null;
@@ -185,6 +193,18 @@ export function followingView() {
       const cachedCw = lastCw && lastCw.account === state.auth.active ? lastCw : null;
       if (cachedCw) paintCw(cachedCw.items);
       refreshCw();
+
+      const cats = new KeyedGrid(catGridEl, { key: (g) => g.id, render: (g) => gameCard(g, (x) => nav.push(categoryStreamsView(x))) });
+      const paintCats = (items) => {
+        const list = items || [];
+        const hadFocus = catGridEl.contains(document.activeElement);
+        cats.set(list, { keepPosition: true });
+        catTitle.hidden = catGridEl.hidden = !list.length;
+        if (!list.length && hadFocus) { const n = host.querySelector('.grid:not([hidden]) .focusable'); if (n) focusEl(n, { instant: true }); }
+      };
+      const loadCats = () => followedCategories().then((items) => { if (host.isConnected) paintCats(items); }).catch(() => {});
+      this.offCats = onCategoryFollowsChanged(loadCats);
+      loadCats();
 
       let focusTimer = null;
       const onTileFocus = (f) => {

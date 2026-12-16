@@ -304,7 +304,7 @@ public class LurkboxNativePlugin extends Plugin {
         return hiddenPages;
     }
 
-    /** Opens the hidden page of a kind ("points", "follow", "drops") at its url; resolves once it loaded. */
+    /** Opens the hidden page of a kind ("points", "follow", "category", "drops") at its url; resolves once it loaded. */
     @PluginMethod
     public void pageOpen(PluginCall call) {
         String kind = call.getString("kind", "");

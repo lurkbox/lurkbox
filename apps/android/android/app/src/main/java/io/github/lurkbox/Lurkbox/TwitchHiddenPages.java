@@ -42,6 +42,7 @@ public class TwitchHiddenPages {
         switch (kind) {
             case "points": return Pattern.compile("^https://www\\.twitch\\.tv/embed/[a-z0-9_]{1,25}/chat(\\?[^#]*)?$");
             case "follow": return Pattern.compile("^https://www\\.twitch\\.tv/[a-z0-9_]{1,25}/?$");
+            case "category": return Pattern.compile("^https://www\\.twitch\\.tv/directory/category/[a-z0-9][a-z0-9-]{0,99}/?$");
             case "drops": return Pattern.compile("^https://www\\.twitch\\.tv/drops/(inventory|campaigns)/?$");
             default: return null;
         }

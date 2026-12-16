@@ -255,6 +255,13 @@ img { display: block; }
 }
 .grid.cw-row::-webkit-scrollbar { display: none; }
 .grid.cw-row[hidden], .cw-title[hidden] { display: none; }
+/* Followed categories (Following): one sideways row of box art, narrower than the stream cards. */
+.grid.cat-row, .grid.cat-row:has(.card-game) {
+  grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 8.5rem;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.grid.cat-row::-webkit-scrollbar { display: none; }
+.grid.cat-row[hidden], .cat-title[hidden] { display: none; }
 .badge.cw-left { bottom: 0.75rem; right: 0.5rem; font-variant-numeric: tabular-nums; }
 .badge.cw-hint { top: 0.5rem; left: 0.5rem; display: none; align-items: center; }
 .badge.cw-hint .hint { color: inherit; font-size: inherit; }

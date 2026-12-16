@@ -168,7 +168,7 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
   const getSettings = () => settings.get();
   const emit = (name, data) => bus.emit(name, data);
   const points = hidden ? createPoints({ pages: hidden, web, getSettings, emit, log, ...(features.points || {}) }) : null;
-  const follow = hidden ? createFollow({ pages: hidden, web, log, ...(features.follow || {}) }) : null;
+  const follow = hidden ? createFollow({ pages: hidden, web, log, fetch, ...(features.follow || {}) }) : null;
   const drops = hidden ? createDrops({ pages: hidden, web, getSettings, emit, log, ...(features.drops || {}) }) : null;
   // Watch-time points for the stream on screen: the desktop's rules and requests (shared/watch-minutes.js). The
   // signed-in master comes through native webGql (web.gqlFetch), so the auth-token never reaches this page's JS.
@@ -310,6 +310,9 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
     onPointsState: on('points:state'),
     followChannel: after((req) => follow.follow(req)),
     openChannelPage: after((login) => follow.openPage(login)),
+    followedCategories: after((login) => follow.followedCategories(login)),
+    followCategory: after((req) => follow.followCategory(req)),
+    openCategoryPage: after((req) => follow.openCategoryPage(req)),
     dropsStatus: after(() => drops.status()),
     dropsProgress: after(() => drops.progress()),
     onDropsEvent: on('drops:event'),

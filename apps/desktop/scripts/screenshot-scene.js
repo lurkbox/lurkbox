@@ -77,6 +77,8 @@ const SETUP = {
   // no controller, driven by taps and swipes.
   // The demo's Continue watching row shows only in its own scenes, so the other Following shots stay as they were.
   'continue-watching': { settings: { continueWatchingOn: true } },
+  'followed-categories': { env: { LURKBOX_DEMO_CATEGORIES: '1' } },
+  'phone-followed-categories': { touch: true, env: { LURKBOX_DEMO_CATEGORIES: '1', LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-continue-watching': { touch: true, settings: { continueWatchingOn: true }, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-following': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-channel': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
@@ -716,6 +718,38 @@ app.on('browser-window-created', (_e, win) => {
       await following(); // the screen behind it has loaded too
       await settle();
       await shoot('whos-watching');
+    },
+    async 'followed-categories'() {
+      await following();
+      await waitFor('the Categories row', "document.querySelectorAll('[data-view=following] .cat-row .card').length === 3");
+      await js("(() => { const c = document.querySelector('[data-view=following] .cat-row .card'); c.focus(); c.scrollIntoView({ block: 'center' }); return true; })()");
+      await sleep(300);
+      await settle();
+      await shoot('followed-categories');
+      // A: the category; its header says Following. Unfollow (after the Yes) takes it off the row.
+      await press('A');
+      await waitFor('the category', "(() => { const b = document.querySelector('[data-view^=category] .category-follow'); return !!b && b.classList.contains('following'); })()");
+      await waitFor('focus on the first stream', "!!document.activeElement.closest('[data-view^=category] .grid')");
+      await js("document.querySelector('[data-view^=category] .category-follow').focus(); true");
+      await settle();
+      await shoot('category-following');
+      await js("document.querySelector('[data-view^=category] .category-follow').click(); true");
+      await waitFor('the unfollow question', "/Unfollow Cozy Farming\\?/.test(document.body.textContent)");
+      await js("(() => { const b = [...document.querySelectorAll('.modal button, [role=dialog] button')].find((x) => /^\\s*Unfollow\\s*$/.test(x.textContent)); b.click(); return true; })()");
+      await waitFor('Follow again', "(() => { const b = document.querySelector('[data-view^=category] .category-follow'); return !!b && !b.classList.contains('following'); })()");
+      await press('B');
+      await waitFor('the row without it', "document.querySelectorAll('[data-view=following] .cat-row .card').length === 2");
+    },
+    async 'phone-followed-categories'() {
+      await layoutIs('phone');
+      await following();
+      await waitFor('the Categories row', "document.querySelectorAll('[data-view=following] .cat-row .card').length === 3");
+      const row = await js("(() => { const r = document.querySelector('.cat-row'); return { h: r.getBoundingClientRect().height, card: r.querySelector('.card').getBoundingClientRect().height }; })()");
+      if (row.h > row.card * 1.5) throw new Error(`the row wraps on the phone: ${JSON.stringify(row)}`);
+      await js("document.querySelector('.cat-row').scrollIntoView({ block: 'center' }); true");
+      await sleep(300);
+      await settle();
+      await shoot('phone-followed-categories');
     },
     async 'continue-watching'() {
       await following();
