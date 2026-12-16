@@ -33,6 +33,19 @@ export function paidAmount(tags) {
   try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD' }).format(n); } catch { return `${n.toFixed(exp)} ${cur}`.trim(); }
 }
 
+const PAID_LEVELS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'];
+// How long Twitch pins a Hype Chat at the top of chat, by level (seconds).
+const PIN_SECONDS = [30, 150, 300, 600, 1800, 3600, 7200, 10800, 14400, 18000];
+
+/** A Hype Chat's level (1–10) from pinned-chat-paid-level; 1 when the tag is missing or unknown. */
+export function paidLevel(tags) {
+  const i = PAID_LEVELS.indexOf(String(tags['pinned-chat-paid-level'] || '').toUpperCase());
+  return i >= 0 ? i + 1 : 1;
+}
+
+/** How long a Hype Chat of this level stays pinned (ms). */
+export function pinMs(level) { return PIN_SECONDS[Math.min(10, Math.max(1, level)) - 1] * 1000; }
+
 /** Extras of a PRIVMSG: an object with only the keys that apply, or null. */
 export function msgMeta(tags) {
   const meta = {};
@@ -47,7 +60,7 @@ export function msgMeta(tags) {
   if (kind === 'animated-message') meta.animated = tags['animation-id'] || 'animated';
   if (tags['custom-reward-id']) meta.reward = true;
   const paid = paidAmount(tags);
-  if (paid) meta.paid = paid;
+  if (paid) { meta.paid = paid; meta.paidLevel = paidLevel(tags); }
   const src = tags['source-room-id'];
   if (src && tags['room-id'] && src !== tags['room-id']) meta.sourceRoomId = src;
   return Object.keys(meta).length ? meta : null;
