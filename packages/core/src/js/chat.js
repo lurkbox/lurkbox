@@ -12,7 +12,7 @@ import { SevenTVEvents } from './seventv-events.js';
 import { addMention } from './mentions.js';
 import { CheermoteCache, cheerParts } from './chat-cheers.js';
 import { openMentions, mentionsButton } from './mentions-ui.js';
-import { atParts } from './chat-meta.js';
+import { atParts, pinMs } from './chat-meta.js';
 import { msgMeta, stripReplyPrefix, noticeEvent, clearEvent, userStateEvent, fmtDuration, mentionsYou, parseHighlightWords } from './chat-meta.js';
 import { renderParts, renderBadges, applyPaint, attachChatTips, tipTarget } from './chat-render.js';
 import { toast } from './ui.js';
@@ -349,6 +349,7 @@ export class Chat {
   }
 
   leave() {
+    this.unpin();
     this.replayKey = null;
     this.channel = null;
     this.roomId = null;
@@ -723,7 +724,7 @@ export class Chat {
     if (meta.first) cls.push('first-msg');
     if (meta.giant) cls.push('giant-emote');
     if (meta.animated) cls.push('anim-msg', `anim-${String(meta.animated).replace(/[^a-z0-9-]/gi, '').toLowerCase()}`);
-    if (meta.paid) cls.push('paid-msg');
+    if (meta.paid) cls.push('paid-msg', `paid-l${meta.paidLevel || 1}`);
     if (meta.bits) cls.push('cheer-msg');
     const node = el('div', { class: cls.join(' '), dataset: { id: ev.id, uid: ev.userId, login: ev.login || '', text: ev.text || '' } });
     if (meta.reply) {
@@ -738,11 +739,13 @@ export class Chat {
     if (meta.first) labels.push('First message');
     if (meta.highlighted) labels.push('Highlighted');
     if (meta.reward) labels.push('Channel points reward');
-    if (meta.paid) labels.push(`Hype Chat · ${meta.paid}`);
+    if (meta.paid) labels.push(`Hype Chat · ${meta.paid} · Level ${meta.paidLevel || 1}`);
     if (meta.sourceRoomId) labels.push('From a shared chat');
     if (labels.length) node.append(el('div', { class: 'chat-label' }, labels.join(' · ')));
-    if (meta.sourceRoomId) this.labelSource(node.lastChild, meta.sourceRoomId);
-    node.append(renderBadges(badges) || '', nick, ev.action ? ' ' : ': ', text);
+    const srcBadge = meta.sourceRoomId ? el('img', { class: 'chat-badge src-badge', alt: '', hidden: true }) : null;
+    if (meta.sourceRoomId) this.labelSource(node.lastChild, meta.sourceRoomId, srcBadge);
+    node.append(srcBadge || '', renderBadges(badges) || '', nick, ev.action ? ' ' : ': ', text);
+    if (meta.paid && !ev.replay) this.pinHype(node, meta.paidLevel || 1);
     if (meta.bits) node.cheerEv = ev; // redrawn when the cheermotes arrive
     return node;
   }
@@ -772,20 +775,51 @@ export class Chat {
     }
   }
 
-  /** "From a shared chat" → "From <channel>'s chat" once the room's name is known (Helix, cached). */
-  labelSource(label, roomId) {
+  /**
+   * Shared Chat: "From a shared chat" → "From <channel>'s chat", and that channel's picture as the message's first
+   * badge (like twitch.tv), once the room is known (Helix, cached).
+   */
+  labelSource(label, roomId, badge) {
     if (!this.roomNames) this.roomNames = new Map();
-    const set = (name) => { if (name && label.isConnected !== false) label.textContent = label.textContent.replace('From a shared chat', `From ${name}'s chat`); };
+    const set = (room) => {
+      if (!room || !room.name) return;
+      label.textContent = label.textContent.replace('From a shared chat', `From ${room.name}'s chat`);
+      if (badge && room.avatar) { badge.src = room.avatar; badge.title = room.name; badge.hidden = false; }
+    };
     const known = this.roomNames.get(roomId);
-    if (typeof known === 'string') { set(known); return; }
+    if (known && !(known instanceof Promise)) { set(known); return; }
     if (!known) {
       this.roomNames.set(roomId, helix('/users', { id: roomId }).then((r) => {
-        const name = (r && r.data && r.data[0] && r.data[0].display_name) || '';
-        this.roomNames.set(roomId, name);
-        return name;
-      }).catch(() => { this.roomNames.delete(roomId); return ''; }));
+        const u = (r && r.data && r.data[0]) || {};
+        const room = { name: u.display_name || '', avatar: u.profile_image_url || '' };
+        this.roomNames.set(roomId, room);
+        return room;
+      }).catch(() => { this.roomNames.delete(roomId); return null; }));
     }
     Promise.resolve(this.roomNames.get(roomId)).then(set);
+  }
+
+  /**
+   * A Hype Chat stays pinned at the top of chat for as long as Twitch pins it (by its level); a newer one replaces
+   * it. Its ✕ unpins it for you.
+   */
+  pinHype(node, level) {
+    if (!this.pinned) {
+      this.pinned = el('div', { class: 'chat-pinned', hidden: true });
+      this.list.parentElement.insertBefore(this.pinned, this.list);
+    }
+    clearTimeout(this.pinTimer);
+    const copy = node.cloneNode(true);
+    copy.classList.remove('flash');
+    copy.removeAttribute('data-id');
+    this.pinned.replaceChildren(copy, el('button', { class: 'chat-pinned-close', type: 'button', tabindex: '-1', 'aria-label': 'Unpin', onclick: (e) => { e.stopPropagation(); this.unpin(); } }, '\u2715'));
+    this.pinned.hidden = false;
+    this.pinTimer = setTimeout(() => this.unpin(), pinMs(level));
+  }
+
+  unpin() {
+    clearTimeout(this.pinTimer);
+    if (this.pinned) { this.pinned.hidden = true; this.pinned.replaceChildren(); }
   }
 
   /** 7TV cosmetics arrived for some users: repaint their names already on screen. */

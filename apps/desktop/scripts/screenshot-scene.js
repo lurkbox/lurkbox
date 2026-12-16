@@ -25,6 +25,8 @@ const SETUP = {
   player: {},
   'player-popover': {},
   'player-chat': { settings: { chatDefault: true } },
+  // A Hype Chat (level 3, pinned above the list) and a Shared Chat message with the other channel's picture.
+  'chat-extras': { settings: { chatDefault: true } },
   'player-chat-ticker': { settings: { chatDefault: true, chatTicker: true, chatVPos: 'bottom' } },
   'player-chat-overlay': { settings: { chatDefault: true, chatOverlay: true, chatOverlayOpacity: 45, chatHeight: 65, chatVPos: 'bottom' } },
   'player-rewind': {},
@@ -332,6 +334,16 @@ app.on('browser-window-created', (_e, win) => {
       await chatToEnd();
       await settle();
       await shoot('player-chat');
+    },
+    async 'chat-extras'() {
+      await openFirstLive();
+      await chatReady();
+      await waitFor('a Hype Chat and a shared message', "!!document.querySelector('#chat .chat-list .paid-msg.paid-l3') && !document.querySelector('#chat .chat-pinned').hidden && [...document.querySelectorAll('#chat .src-badge')].some((b) => !b.hidden && b.naturalWidth > 0)", 120000);
+      await js('window.__lurkboxDemo.pauseChat(); true');
+      await sleep(1500);
+      await chatToEnd();
+      await settle();
+      await shoot('chat-extras');
     },
     async 'player-chat-ticker'() {
       // Chat as one line scrolling along the bottom of the video (issue #99): no panel, no message box.
