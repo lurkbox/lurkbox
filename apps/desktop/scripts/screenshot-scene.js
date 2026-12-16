@@ -330,10 +330,13 @@ app.on('browser-window-created', (_e, win) => {
     },
     async 'phone-docked'() {
       await layoutIs('phone');
+      // A phone's status and gesture bars (Capacitor's safe-area insets): the corner window must not keep their padding.
+      await js("document.documentElement.style.setProperty('--safe-area-inset-top', '32px'); document.documentElement.style.setProperty('--safe-area-inset-bottom', '24px'); true");
       await tapFirstLive();
       await sleep(1500);
       await js("window.__lurkbox.player.leave(); true");
       await waitFor('the corner window', "document.body.classList.contains('player-docked')");
+      await waitFor('the video filling the corner window', "(() => { const s = document.getElementById('player-screen').getBoundingClientRect(); const g = document.getElementById('player-stage').getBoundingClientRect(); return Math.abs(g.top - s.top) < 2 && Math.abs(g.bottom - s.bottom) < 2 && Math.abs(g.left - s.left) < 2; })()");
       await settle();
       await shoot('phone-docked');
       const r = await js("(() => { const r = document.getElementById('player-screen').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()");
