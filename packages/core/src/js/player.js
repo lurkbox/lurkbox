@@ -4,7 +4,7 @@ import { A, B, X, Y, LB, RB, START, BACK, UP, DOWN, LEFT, RIGHT, DIRECTIONS, hin
 import { Scrubber, seekJump, fmtTime, resumeDecision, storyboardFrame, parseHelixDuration, matchArchive, rewindGeometry, rewindTarget } from './seek.js';
 import { SeekBar } from './seekbar.js';
 import { TwitchChatFrame } from './twitch-chat.js';
-import { canFullscreen, toggleFullscreen } from './immersive.js';
+import { canFullscreen, toggleFullscreen, isRotated } from './immersive.js';
 import { ChatTicker } from './chat-ticker.js';
 import { pickDropsChip } from './drops.js';
 import { StartTimeline } from './start-timeline.js';
@@ -1647,7 +1647,7 @@ export class Player {
       engine,
       this.current && this.current.kind === 'live' && !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Add stream to multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.watchWith(this.current); }, { class: 'po-item', dataset: { focusKey: 'pop-multi' } }) : null,
       resume,
-      canFullscreen() ? button([icon('fullscreen', 'po-item-icon'), el('span', {}, 'Fullscreen')], () => { this.pop.close({ returnFocus: false }); toggleFullscreen(); }, { class: 'po-item', dataset: { focusKey: 'pop-fullscreen' } }) : null,
+      canFullscreen() ? button([icon('fullscreen', 'po-item-icon'), el('span', {}, isRotated() ? 'Exit full screen' : 'Fullscreen')], () => { this.pop.close({ returnFocus: false }); toggleFullscreen(); }, { class: 'po-item', dataset: { focusKey: 'pop-fullscreen' } }) : null,
       mini,
       sleep,
       shot,

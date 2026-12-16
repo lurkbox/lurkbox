@@ -470,7 +470,8 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
     dropsClose: drops ? () => drops.close() : async () => false,
     ...pageMembers,
     ...goLiveMembers,
-    ...(native.setImmersive ? { setImmersive: (on) => native.setImmersive({ on: !!on }).then(() => undefined) } : {}),
+    // landscape: the player's Fullscreen turned the screen sideways (held there until it turns it back).
+    ...(native.setImmersive ? { setImmersive: (on, opts = {}) => native.setImmersive({ on: !!on, landscape: !!(opts && opts.landscape) }).then(() => undefined) } : {}),
 
     // ---- open requests (a tapped go-live notification) ----
     openReady: async () => { const r = await takeOpen(); openReadyDone = true; return r; },
