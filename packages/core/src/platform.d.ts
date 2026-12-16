@@ -222,6 +222,11 @@ export interface LurkboxPlatform {
   quit(): Promise<void>;
   /** Optional. Toggle fullscreen (F11, player menu). Desktop: BrowserWindow fullscreen, never exclusive. */
   toggleFullscreen?(): Promise<void>;
+  /**
+   * Optional, Android. Hide (true) or show the status and navigation bars (immersive: a swipe from an edge shows them
+   * for a moment). The core decides when (js/immersive.js): the player, and Settings → Full screen everywhere.
+   */
+  setImmersive?(on: boolean): Promise<void>;
   /** Optional, Desktop (AppInfo.miniPlayer). Shrink the window to a small always-on-top 16:9 video, or put it back. Resolves whether it is mini now. */
   setMiniPlayer?(on: boolean): Promise<boolean>;
   /** Optional, Desktop. Save a video frame (PNG data URL, ≤ 25 MB) as Pictures/Lurkbox/Lurkbox-<who>-<time>.png. */
