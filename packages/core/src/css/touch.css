@@ -219,6 +219,9 @@ body.layout-phone .po-pop {
   border-radius: 1.2rem 1.2rem 0 0; border-bottom: 0;
   padding: 1rem calc(1rem + var(--sa-right)) calc(1rem + var(--sa-bottom)) calc(1rem + var(--sa-left));
 }
+/* The overlay (z-index 3) holds the sheets; the swiped-in chat (4) sits above it: an open sheet lifts the overlay over
+   the chat, or the chat would cover the sheet's right side and its buttons. */
+body.layout-phone #player-overlay:has(> .po-pop) { z-index: 5; }
 body.layout-phone .po-pop::before { content: ""; align-self: center; flex: none; width: 2.6rem; height: 0.3rem; border-radius: 999px; background: var(--border); margin: -0.3rem 0 0.3rem; }
 body.layout-phone .ep-grid { max-height: 40vh; }
 

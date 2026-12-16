@@ -177,11 +177,12 @@ public class LurkboxNativePlugin extends Plugin {
         call.resolve();
     }
 
-    /** { on }: full screen (the status and navigation bars hidden) or not. */
+    /** { on, landscape }: full screen (the status and navigation bars hidden) or not; landscape holds the screen sideways. */
     @PluginMethod
     public void setImmersive(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
-        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setFullScreen(on);
+        boolean landscape = Boolean.TRUE.equals(call.getBoolean("landscape", false));
+        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setFullScreen(on, landscape);
         call.resolve();
     }
 

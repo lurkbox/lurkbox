@@ -81,9 +81,18 @@ public class MainActivity extends BridgeActivity {
     /** Full screen (LurkboxNative.setImmersive): the status and navigation bars hidden, shown for a moment by a swipe. */
     private boolean fullScreen = false;
 
-    /** Not setImmersive: Activity has its own (for VR). */
-    void setFullScreen(boolean on) {
-        runOnUiThread(() -> { fullScreen = on; applyImmersive(); });
+    /**
+     * Not setImmersive: Activity has its own (for VR). landscape: the player's Fullscreen turned a phone or tablet
+     * sideways; false turns it back (free rotation again). A TV always stays landscape.
+     */
+    void setFullScreen(boolean on, boolean landscape) {
+        runOnUiThread(() -> {
+            fullScreen = on;
+            applyImmersive();
+            if (!isTelevision(this)) {
+                setRequestedOrientation(landscape ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            }
+        });
     }
 
     private void applyImmersive() {
