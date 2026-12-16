@@ -535,11 +535,13 @@ export class Player {
         lowLatency: state.settings.lowLatency !== false,
         autoCatchUp: state.settings.autoCatchUp !== false,
         codecPref: () => state.settings.videoCodec || 'h264',
+        quality: state.settings.defaultQuality === 'audio_only' ? 'audio_only' : 'auto', // audio only from the start
         onFallback: (reason) => this.fallbackToEmbed(reason),
         onAd: (ad) => this.showAd(ad),
         onMilestone: (step, note) => this.vodMark(step, note),
       });
       this.embed.isDirect = true;
+      this.embed.addEventListener(DIRECT_EVENTS.AUDIO_ONLY, (on) => this.showAudioOnly(on));
       this.applyBackground();
       this.bindEngineEvents(DIRECT_EVENTS);
       this.embed.load(opts.channel ? { channel: opts.channel } : { video: opts.video, startAt: opts.startAt || 0 });
@@ -619,7 +621,30 @@ export class Player {
     }
   }
 
+  /** Audio only (the quality menu or the default quality): the channel's picture and name over the empty video. */
+  showAudioOnly(on) {
+    const stage = document.getElementById('player-stage');
+    stage.classList.toggle('audio-only', !!on);
+    document.body.classList.toggle('player-audio-only', !!on);
+    if (!on) { if (this.audioCard) this.audioCard.hidden = true; return; }
+    if (!this.audioCard) {
+      this.audioCard = el('div', { class: 'audio-card', 'aria-hidden': 'true' });
+      stage.insertBefore(this.audioCard, document.getElementById('player-status'));
+    }
+    const cur = this.current || {};
+    const avatar = el('span', { class: 'audio-avatar' }, (cur.name || cur.login || '?').slice(0, 1).toUpperCase());
+    this.audioCard.replaceChildren(avatar, el('div', { class: 'audio-name' }, cur.name || cur.login || ''), el('div', { class: 'audio-note' }, icon('volume', 'audio-icon'), el('span', {}, 'Audio only')));
+    this.audioCard.hidden = false;
+    if (cur.userId && state.auth.signedIn) {
+      usersByIds([cur.userId]).then((m) => {
+        const u = m.get(cur.userId);
+        if (u && u.profile_image_url && avatar.isConnected) avatar.replaceChildren(el('img', { src: u.profile_image_url, alt: '' }));
+      }).catch(() => {});
+    }
+  }
+
   destroyEngine() {
+    this.showAudioOnly(false);
     document.body.classList.remove('embed-active');
     if (this.embed && this.embed.destroy) this.embed.destroy();
     this.embed = null;

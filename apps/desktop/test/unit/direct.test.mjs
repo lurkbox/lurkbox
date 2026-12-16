@@ -138,3 +138,15 @@ test('resume after a pause: jump to live only when the paused spot has left the 
   assert.equal(liveBadge(90 - 88).live, true);
   assert.equal(liveBadge(90 - 62).text, '\u22120:28 behind');
 });
+
+test('audio only: the master cut down to its audio-only rendition', async () => {
+  const { audioOnlyMaster, AUDIO_ONLY } = await import('@lurkbox/core/src/js/hls-util.js');
+  const m = audioOnlyMaster(MASTER);
+  assert.ok(m.startsWith('#EXTM3U\n'));
+  assert.ok(m.includes('#EXT-X-TWITCH-INFO'));
+  assert.ok(m.includes(`GROUP-ID="${AUDIO_ONLY}"`));
+  assert.ok(m.includes('https://example/audio.m3u8'));
+  assert.ok(!m.includes('1080') && !m.includes('720'), 'no video renditions');
+  assert.equal(parseQualities(m).length, 1);
+  assert.equal(audioOnlyMaster(MASTER.replace(/#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="audio_only"[\s\S]*$/, '')), null, 'none: null');
+});

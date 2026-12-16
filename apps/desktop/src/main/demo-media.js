@@ -100,6 +100,10 @@ function masterPlaylist(mediaUrl) {
     out.push(`#EXT-X-STREAM-INF:BANDWIDTH=${bw},RESOLUTION=${w}x${h},CODECS="avc1.4D401F,mp4a.40.2",VIDEO="${group}",FRAME-RATE=${fps}.000`);
     out.push(`${mediaUrl}${mediaUrl.includes('?') ? '&' : '?'}q=${group}`);
   }
+  // Twitch's audio-only rendition (the quality menu's "Audio only"): the same media, read for its audio.
+  out.push('#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="audio_only",NAME="audio_only",AUTOSELECT=NO,DEFAULT=NO');
+  out.push('#EXT-X-STREAM-INF:BANDWIDTH=160000,CODECS="mp4a.40.2",VIDEO="audio_only"');
+  out.push(`${mediaUrl}${mediaUrl.includes('?') ? '&' : '?'}q=audio_only`);
   return `${out.join('\n')}\n`;
 }
 

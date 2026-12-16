@@ -244,7 +244,8 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
   });
 
   // Picture-in-picture (pip.js, MainActivity): its play/pause button and its closing, for the open player.
-  const hasPip = !!(native.pip && native.addListener);
+  // Also the audio-only notification's Pause and Stop (AudioService.java), on every device.
+  const hasPip = !!native.addListener;
   if (hasPip) {
     try {
       const h = native.addListener('pipAction', (d) => { if (d && typeof d.action === 'string') bus.emit('media', d.action); });

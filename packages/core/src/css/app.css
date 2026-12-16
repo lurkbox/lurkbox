@@ -508,6 +508,17 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
 /* Mini player (desktop, More → Mini player): only the video, draggable; the corner button or any controller button restores. */
 body.mini-player #chat, body.mini-player #player-overlay, body.mini-player .corner-badge, body.mini-player #raid-overlay, body.mini-player .pp-card, body.mini-player .pp-chip, body.mini-player #toasts { display: none !important; }
 body.mini-player #player-stage { -webkit-app-region: drag; }
+/* Audio only (the quality menu or Settings → Player → Default quality): the channel instead of a picture. */
+video.audio-only { visibility: hidden; } /* the sound only (a picture would be the last frame, or none) */
+.audio-card { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; pointer-events: none; color: var(--fg); }
+.audio-card[hidden] { display: none; }
+.audio-avatar { display: grid; place-items: center; width: 7rem; height: 7rem; border-radius: 50%; overflow: hidden; background: var(--raised); font-size: 3rem; font-weight: 800; }
+.audio-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.audio-name { font-size: 1.6rem; font-weight: 800; }
+.audio-note { display: flex; align-items: center; gap: 0.4rem; font-size: 1.05rem; font-weight: 700; color: var(--fg-dim); }
+.audio-icon, .audio-icon svg { width: 1.2rem; height: 1.2rem; }
+body.player-docked .audio-avatar { width: 3rem; height: 3rem; font-size: 1.3rem; }
+body.player-docked .audio-name, body.player-docked .audio-note { display: none; }
 /* The corner window (player.dock, Back from the player): only the video, small, over the lists, which keep the input.
    A tap or click (Y with a controller) makes it big again; its ✕ stops it. */
 :root { --dock-w: min(24rem, 34vw); --dock-bottom: 1.2rem; --dock-right: 1rem; }

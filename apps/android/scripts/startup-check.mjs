@@ -169,6 +169,15 @@ try {
   if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited after full screen');
   console.log('full screen: on and off');
 
+  // Audio only in the background: the media-playback service starts with its notification and stops again.
+  const audioSvc = () => /AudioService/.test(adbTry('shell', 'dumpsys', 'activity', 'services', APP_ID));
+  await evalPage("window.Capacitor.Plugins.LurkboxNative.backgroundAudio({ on: true, playing: true, title: 'Test' })");
+  await waitFor('the background audio service', () => audioSvc(), 20_000);
+  await evalPage("window.Capacitor.Plugins.LurkboxNative.backgroundAudio({ on: false, playing: false, title: '' })");
+  await waitFor('the background audio service to stop', () => !audioSvc(), 20_000);
+  if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited after background audio');
+  console.log('background audio: started and stopped');
+
   // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
   const before = await evalPage('performance.timeOrigin');
   // What opens and closes the player from here on, for the failure report (a flake seen a few times, not reproduced).

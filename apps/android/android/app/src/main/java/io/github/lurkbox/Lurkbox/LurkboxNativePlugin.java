@@ -186,6 +186,15 @@ public class LurkboxNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** { on, playing, title }: audio only plays (or is paused) in the player; on keeps it playing in the background. */
+    @PluginMethod
+    public void backgroundAudio(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
+        AudioService.update(getContext(), on, playing, call.getString("title", ""));
+        call.resolve();
+    }
+
     /** Keep the screen on (while a video plays) or let it sleep again. */
     @PluginMethod
     public void keepScreenOn(PluginCall call) {

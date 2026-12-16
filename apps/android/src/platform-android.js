@@ -7,7 +7,7 @@ import qrcode from 'qrcode-generator';
 import { makeNativeFetch } from './http.js';
 import { createPlatform } from './platform.js';
 import { installBackButton } from './input.js';
-import { installKeepScreenOn } from './playback.js';
+import { installKeepScreenOn, installBackgroundAudio } from './playback.js';
 import { installPip } from './pip.js';
 
 const Native = registerPlugin('LurkboxNative');
@@ -32,4 +32,5 @@ window.lurkbox = createPlatform({
 });
 installBackButton(App, window);
 installKeepScreenOn(document, Native);
+installBackgroundAudio(document, Native);
 installPip(document, Native, window.lurkbox);
