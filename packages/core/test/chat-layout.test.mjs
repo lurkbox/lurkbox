@@ -102,7 +102,8 @@ test('chat controls in Twitch chat style: text size drives the Twitch chat zoom;
   assert.match(specs.chatOverlay.note, /pause/);
   assert.equal(specs.chatBgOpacity.disabled, true);
   assert.equal(specs.chatBgOpacity.hidden, true);
-  assert.equal(specs.chatOverlay.hidden, undefined, '"over the video" stays visible (disabled, with the note)');
+  assert.ok(!specs.chatOverlay.hidden, '"over the video" stays visible (disabled, with the note)');
+  assert.ok(specs.chatTicker.hidden, 'the ticker is Lurkbox chat only');
   const fixed = Object.fromEntries(chatControlSpecs({ ...s, twitchChatSize: 125 }, ENV).map((x) => [x.key, x]));
   assert.equal(fixed.twitchChatSize.text, '125%');
   // The Twitch player engine can't take an overlay either: chat stays beside it.
@@ -184,4 +185,20 @@ test('chat controls: Height slider, and Position only under 100%', () => {
   assert.equal(phone.chatHeight.disabled, true);
   assert.equal(phone.chatVPos.disabled, true);
   assert.match(phone.chatHeight.note, /Not used in this layout/);
+});
+
+test('the one-line ticker: one setting, the panel controls hidden, Position (top/bottom) shown', async () => {
+  const { tickerSpeed, TICKER_PX_PER_S } = await import('../src/js/chat-ticker.js');
+  assert.equal(chatLayout({}).chatTicker, false);
+  assert.equal(chatLayout({ chatTicker: 1 }).chatTicker, true);
+  const specs = Object.fromEntries(chatControlSpecs({ ...DEFAULT_SETTINGS, chatTicker: true }, ENV).map((x) => [x.key, x]));
+  for (const k of ['chatWidth', 'chatSide', 'chatHeight', 'chatBgOpacity', 'chatOverlay']) assert.ok(specs[k].hidden, `${k} hidden`);
+  assert.ok(!specs.chatVPos.hidden && !specs.chatVPos.disabled, 'top or bottom');
+  assert.ok(!specs.chatOverlayOpacity.hidden, 'its background');
+  assert.deepEqual(specs.chatTicker.patch(false), { chatTicker: false });
+  // Speed: the base until the waiting text passes two screens, then faster (at most 4x), with the text size.
+  assert.equal(tickerSpeed({ waitingPx: 500, viewPx: 1000 }), TICKER_PX_PER_S);
+  assert.equal(tickerSpeed({ waitingPx: 6000, viewPx: 1000 }), TICKER_PX_PER_S * 3);
+  assert.equal(tickerSpeed({ waitingPx: 1e6, viewPx: 1000 }), TICKER_PX_PER_S * 4);
+  assert.equal(tickerSpeed({ scale: 1.5, waitingPx: 0, viewPx: 1000 }), TICKER_PX_PER_S * 1.5);
 });

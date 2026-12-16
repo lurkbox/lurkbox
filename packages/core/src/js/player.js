@@ -5,6 +5,7 @@ import { Scrubber, seekJump, fmtTime, resumeDecision, storyboardFrame, parseHeli
 import { SeekBar } from './seekbar.js';
 import { TwitchChatFrame } from './twitch-chat.js';
 import { canFullscreen, toggleFullscreen } from './immersive.js';
+import { ChatTicker } from './chat-ticker.js';
 import { pickDropsChip } from './drops.js';
 import { StartTimeline } from './start-timeline.js';
 import { helix } from './api.js';
@@ -199,6 +200,9 @@ export class Player {
 
     // Channel points: Twitch's own chat page (hidden, or the chat panel in "Twitch chat" style).
     this.tchat = new TwitchChatFrame(this.screen);
+    // Chat as one scrolling line over the video (Settings → Chat → One line); fed with copies of new messages.
+    this.ticker = new ChatTicker(document.getElementById('player-stage'));
+    this.chat.onFlush = (nodes) => this.ticker.push(nodes);
     // Touch layouts: Twitch chat style's panel goes where the chat panel is (placeTwitchPanel).
     this.tchat.onMode = () => this.placeTwitchPanel();
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.placeTwitchPanel()).observe(this.chatPanel);
@@ -936,6 +940,14 @@ export class Player {
     st.setProperty('--chat-over-a', `${L.chatOverlayOpacity}%`);
     this.screen.classList.toggle('chat-left', L.chatSide === 'left');
     this.screen.classList.toggle('chat-over', over);
+    // The one-line ticker (Lurkbox chat): at the top or bottom of the video, above the control bar while it shows.
+    const ticker = this.tickerActive();
+    this.screen.classList.toggle('chat-ticker', ticker);
+    this.ticker.setOn(ticker);
+    this.ticker.setScale(L.chatTextSize / 100);
+    this.ticker.node.classList.toggle('ticker-top', L.chatVPos === 'top');
+    const bar = this.ui && this.ui.panel && this.overlay && this.overlayVisible() ? this.ui.panel.offsetHeight : 0;
+    this.ticker.node.style.setProperty('--ticker-lift', `${L.chatVPos === 'top' ? 0 : bar}px`);
     // Height and position: a shorter panel beside the video (which keeps its size), or a shorter box over it that
     // lifts above the control bar while that is open. Phone and touch portrait ignore it (chatEnv().heightApplies).
     const box = chatBox({
@@ -950,6 +962,11 @@ export class Player {
     st.setProperty('--chat-h', `${box.height}px`);
     st.setProperty('--chat-top', box.top == null ? 'auto' : `${box.top}px`);
     st.setProperty('--chat-bottom', box.bottom == null ? 'auto' : `${box.bottom}px`);
+  }
+
+  /** The one-line ticker shows: chat on, Lurkbox chat style, the setting on (live chat and VOD replay alike). */
+  tickerActive() {
+    return !!(this.chatOn && this.current && state.settings.chatStyle !== 'twitch' && chatLayout(state.settings).chatTicker);
   }
 
   applyLayout() {
@@ -973,7 +990,7 @@ export class Player {
     if (!this.pointsPanel) this.tchat.setMode(chatVisible && twitchStyle && this.tchat.login ? 'panel' : 'hidden');
     this.placeTwitchPanel();
     // Twitch chat style has its own input in Twitch's frame, so the composer is only in Lurkbox chat.
-    this.composer.setVisible(!!(chatVisible && !twitchStyle && state.auth.signedIn));
+    this.composer.setVisible(!!(chatVisible && !twitchStyle && state.auth.signedIn && !this.tickerActive())); // the ticker is read-only
     if (chatVisible && twitchStyle) {
       this.chat.leave(); // Twitch's chat replaces the IRC panel
     } else if (chatVisible && this.current) {

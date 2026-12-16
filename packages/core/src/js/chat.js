@@ -873,6 +873,7 @@ export class Chat {
       for (const old of this.log.push(item)) old.node.remove();
     }
     this.list.append(frag);
+    if (this.onFlush) this.onFlush(batch.map((b) => b.node)); // the one-line ticker (chat-ticker.js)
     // Following: stay at the bottom (also after emotes made the list taller). Paused (scrolled up, a picked line in
     // player.js, the mouse over the list): count them for the Jump to latest button.
     if (!this.paused()) this.toBottom();

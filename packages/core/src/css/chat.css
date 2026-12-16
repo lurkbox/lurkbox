@@ -70,3 +70,21 @@ body {
 .cm-pick-hint { font-size: 0.8rem; margin-right: auto; }
 body:not(.input-pad):not(.input-keyboard) .cm-pick-hint { display: none; }
 body.input-touch .chat-msg .pick-hint { display: none; }
+
+/* The one-line ticker (chat-ticker.js): chat scrolling right to left along the bottom (or top) of the video, over
+   the picture, read-only. The chat panel stays hidden behind it. */
+#player-screen.chat-ticker #chat { display: none; }
+.ticker-strip {
+  position: absolute; left: 0; right: 0; bottom: var(--ticker-lift, 0px); z-index: 3; overflow: hidden; pointer-events: none;
+  font-size: calc(1.05rem * var(--chat-text, 1)); line-height: 1.5; padding: 0.25em 0;
+  background: color-mix(in srgb, var(--chat-bg) var(--chat-over-a, 55%), transparent);
+  transition: bottom 160ms ease;
+}
+.ticker-strip.ticker-top { top: 0; bottom: auto; }
+.ticker-strip[hidden] { display: none; }
+.ticker-track { display: flex; width: max-content; white-space: nowrap; will-change: transform; }
+.ticker-strip .ticker-item { display: block; flex: none; padding: 0 2.2em 0 0; margin: 0; background: none; border: 0; outline: 0; box-shadow: none; white-space: nowrap; }
+.ticker-strip .ticker-item .chat-text, .ticker-strip .ticker-item .chat-card-body { display: inline; white-space: nowrap; }
+.ticker-strip .ticker-item .emote { height: 1.5em; vertical-align: middle; }
+.ticker-strip .ticker-item.chat-card { display: block; }
+.ticker-strip .ticker-item .chat-card-head { display: inline; margin-right: 0.5em; }
