@@ -812,6 +812,9 @@ export class Player {
   }
 
   onPlaying() {
+    // The Twitch player's <video> is in its own frame: hosts that watch playback (Android's picture-in-picture and
+    // keep-screen-on) read this class too.
+    document.body.classList.add('player-playing');
     if (this.vodTimeline && this.current && this.current.kind === 'video') { vlog(this.vodTimeline.finish('PLAYING', this.embed && !this.embed.isDirect ? 'Twitch player' : '')); this.vodTimeline = null; }
     if (!this.playingSeen) {
       plog(`PLAYING after ${Math.round(performance.now() - (this.loadedAt || 0))} ms`);
@@ -832,6 +835,7 @@ export class Player {
 
   // The app never pauses on its own; if the embed paused itself, resume.
   onPaused() {
+    document.body.classList.remove('player-playing');
     clearTimeout(this.resumeTimer);
     if (!this.active || this.userPaused) return;
     if (this.embed && this.embed.getEnded && this.safe(() => this.embed.getEnded()) === true) return; // the end, not a stall
@@ -963,6 +967,7 @@ export class Player {
     this.destroyEngine(); // removes the iframe/video and stops playback
     this.showAd({ inAd: false });
     this.current = null;
+    document.body.classList.remove('player-playing');
     this.screen.hidden = true;
     document.getElementById('app').inert = false;
   }
