@@ -232,6 +232,7 @@ export function settingsView() {
           row(t('Catch up automatically'), toggle('autoCatchUp'), t('Plays slightly faster to stay at the live edge. Far behind? Press X to jump to live.')),
           row(t('Next clip'), pickRow('clipAutoplay', t('Next clip'), [{ value: true, label: t('Play automatically') }, { value: false, label: t('Stop after each clip') }]), t('When a clip ends, the next one of the list plays.')),
           row(t('Skip content warnings'), toggle('skipContentGate'), t('Click through the player\'s "Start watching" gate.')),
+          row(t('Back keeps playing in a corner'), toggle('dockOnBack'), t('Back from the player shrinks the video to a corner window over the lists. Tap it (Y with a controller) to make it big again; its ✕ stops it. Off: Back closes the player.')),
           state.info.pip ? row(t('Picture-in-picture when leaving the app'), toggle('pipOnLeave'), t('While a video plays, going home or switching apps keeps it playing in a small window.')) : null,
           H(t('Quality and performance')),
           row(t('Video codec'), pickRow('videoCodec', t('Video codec'), [{ value: 'h264', label: t('H.264 (smoothest)') }, { value: 'best', label: t('Best available') }]), t('H.264 decodes cheaply everywhere. Best available also allows AV1 and H.265 when this device decodes them in hardware. Applies to the next stream you open.')),

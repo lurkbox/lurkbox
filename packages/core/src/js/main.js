@@ -75,7 +75,7 @@ function railButton(id) { return rail.querySelector(`[data-view="${id}"]`); }
 
 /** When async content renders, put focus on it if nothing useful is focused. */
 function tryPendingFocus() {
-  if (!pendingFocus || hasModal() || player.active || (multi && multi.isOpen)) return;
+  if (!pendingFocus || hasModal() || playerInFront() || (multi && multi.isOpen)) return;
   const host = topEntry() && topEntry().host;
   if (!host) return;
   const active = document.activeElement;
@@ -128,7 +128,7 @@ const nav = {
   unregisterPoller(p) { pollers.delete(p); },
   /** Live lists poll only when visible and in use. */
   canPoll() {
-    if ((player && player.active) || (multi && multi.isOpen)) return false;
+    if (playerInFront() || (multi && multi.isOpen)) return false;
     if (hasModal()) return false;
     if (document.visibilityState === 'hidden') return false;
     if (blurredAt && Date.now() - blurredAt > 60000) return false;
@@ -205,9 +205,23 @@ const nav = {
     nav.openPlayer(() => player.openClip(clip, list, channel));
   },
   openPlayer(start) {
-    if (!player.active) playerReturnFocus = document.activeElement;
+    if (!playerInFront()) playerReturnFocus = document.activeElement;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     start();
+  },
+  /** Back from the player (Settings → Player "Back keeps playing in a corner"): the corner window over the lists. */
+  dockPlayer() {
+    player.dock();
+    setTimeout(() => nav.pokePollers(), 0);
+    if (playerReturnFocus && playerReturnFocus.isConnected) focusEl(playerReturnFocus, { instant: true });
+    else { pendingFocus = { index: 0, force: true }; tryPendingFocus(); }
+    if (pendingReturnToSignIn) { pendingReturnToSignIn = false; nav.goTop('following'); }
+  },
+  /** The corner window big again (a tap, Y). */
+  undockPlayer() {
+    if (!player.docked) return;
+    playerReturnFocus = document.activeElement;
+    player.undock();
   },
   closePlayer() {
     player.close();
@@ -295,7 +309,7 @@ const nav = {
 
   /** One sign-in on the TV (covers the player too). */
   signIn() {
-    tvSignIn({ onSuccess: () => { if (!player.active) nav.goTop('following'); } });
+    tvSignIn({ onSuccess: () => { if (!playerInFront()) nav.goTop('following'); } });
   },
   /** Fallback: code + QR on another device; the player stays signed out. */
   /** Settings on one of its tabs (account, appearance, player, chat, general, about). */
@@ -304,7 +318,7 @@ const nav = {
     nav.goTop('settings');
   },
   phoneSignIn() {
-    openSignIn({ onSuccess: () => { if (!player.active) nav.goTop('following'); } });
+    openSignIn({ onSuccess: () => { if (!playerInFront()) nav.goTop('following'); } });
   },
 };
 
@@ -321,7 +335,8 @@ function dispatch(action, source) {
     nav.openWhisper(peer);
     return;
   }
-  if (player.active) { player.handle(action, source); return; }
+  if (player.docked && action === Y) { nav.undockPlayer(); return; } // the corner window: big again
+  if (playerInFront()) { player.handle(action, source); return; }
   if (multi.isOpen) { multi.handle(action, source); return; }
 
   const entry = topEntry();
@@ -413,7 +428,7 @@ const isChannelPage = (e) => !!(e && String(e.view.id || '').startsWith('channel
 /** Lists that refresh: the sections Y refreshes, and a channel page. */
 const refreshable = () => {
   const e = topEntry();
-  if (!e || player.active || hasModal()) return false;
+  if (!e || playerInFront() || hasModal()) return false;
   if (e.view.canRefresh) return e.view.canRefresh(); // Search: only with results
   return (stack.length === 1 && ['following', 'browse', 'categories'].includes(currentTop)) || isChannelPage(e);
 };
@@ -424,7 +439,7 @@ function installTouchGestures() {
     onSwipe: (dir) => {
       const e = topEntry();
       const step = tabStepForSwipe(dir);
-      if (!step || !e || player.active || hasModal()) return;
+      if (!step || !e || playerInFront() || hasModal()) return;
       // A view with tabs (a channel page, Settings) steps through them.
       if (e.view.stepTab && e.view.showTab) { e.view.stepTab(step > 0 ? 1 : -1); return; }
       // A phone's top sections (Following, Browse, ...): the next or previous one of the bottom tab bar, no wrap.
@@ -545,9 +560,9 @@ function updateWhisperBadge() {
 let whisperReply = null; // { peer, until, toast } while the toast offers Y to reply
 
 function onIncomingWhisper({ peer, message, open }) {
-  if (open && !player.active) return; // its thread is on screen
+  if (open && !playerInFront()) return; // its thread is on screen
   // "Video only when unfocused": no toast over the video while another app has focus (the dot still shows).
-  if (player.active && blurredAt !== null && state.settings.videoOnlyUnfocused !== false) return;
+  if (playerInFront() && blurredAt !== null && state.settings.videoOnlyUnfocused !== false) return;
   const ms = 6000;
   const preview = Array.from(message.text).slice(0, 90).join('') + (Array.from(message.text).length > 90 ? '…' : '');
   const reply = () => { if (whisperReply) { whisperReply.toast.remove(); whisperReply = null; } nav.openWhisper(peer); };
@@ -562,6 +577,8 @@ function onIncomingWhisper({ peer, message, open }) {
 
 let input;
 let player;
+/** The player on screen (open and not the corner window): it takes the input. */
+function playerInFront() { return !!(player && player.active && !player.docked); }
 let multi;
 
 // Window/taskbar icon follows the theme (desktop mode; Gamescope ignores it).
@@ -599,7 +616,7 @@ async function start() {
   // The touch layouts start (and switch) in touch mode: no focus ring until a key or D-pad is pressed.
   if (isTouchLayout()) input.mode.set('touch');
   window.addEventListener('layoutchange', (e) => { if (e.detail !== 'tv' && input.mode.mode === 'pad' && !gamepadConnected()) input.mode.set('touch'); });
-  input.onRelease = (a) => { if (player.active && !hasModal()) player.release(a); };
+  input.onRelease = (a) => { if (playerInFront() && !hasModal()) player.release(a); };
   installMarquee();
   installImmersive(); // Android: full screen in the player, and everywhere with the setting
   input.allowUnfocused = !!state.settings.inputWhenUnfocused;
@@ -653,17 +670,17 @@ async function start() {
     updateRailUser();
     if (what === 'account') {
       player.watcher.kick(); // move the raid subscription to the new account
-      if (!player.active) nav.goTop('following');
+      if (!playerInFront()) nav.goTop('following');
       return;
     }
     if (what === 'signin') {
       if (state.auth.signedIn) {
-        if (!player.active) nav.goTop('following');
+        if (!playerInFront()) nav.goTop('following');
       } else if (currentTop === 'settings') {
         nav.refresh();
       } else {
         toast('Signed out. Please sign in again.', 5000, 'warn');
-        if (player.active) pendingReturnToSignIn = true;
+        if (playerInFront()) pendingReturnToSignIn = true;
         else nav.goTop('following');
       }
     } else if (what === 'settings' && hadClientId !== state.auth.hasClientId) {
@@ -692,7 +709,7 @@ async function start() {
   const openRequested = (r) => {
     if (!r || !r.channel) return;
     console.info(`[open] ${r.channel}`);
-    if (player.active && player.current && player.current.kind === 'live' && player.current.login === r.channel) return;
+    if (player.active && player.current && player.current.kind === 'live' && player.current.login === r.channel) { if (player.docked) nav.undockPlayer(); return; }
     nav.playChannel({ login: r.channel, name: r.name || r.channel });
   };
   window.lurkbox.onOpenChannel(openRequested);

@@ -187,7 +187,17 @@ app.on('browser-window-created', (_e, win) => {
       await press('A');
       await waitFor(`the phrase "${second}" echoed`, `[...document.querySelectorAll('#chat .chat-msg.own')].some((n) => /^demo-msg-/.test(n.dataset.id || '') && n.querySelector('.chat-text').textContent.trim() === ${JSON.stringify(second)})`, 8000);
       const own = await ownMessages();
-      finish(0, `sent and echoed, duplicate refused and marked, emote inserted, quick chat sent from the composer and the overlay: ${JSON.stringify(own.map((m) => m.text))}`);
+      // Back from the player (the default "Back keeps playing in a corner"): the corner window over the lists, which
+      // take the input; Y makes it big again with the same stream; its ✕ stops it.
+      for (let i = 0; i < 4 && !(await js("document.body.classList.contains('player-docked')")); i++) { await press('B'); await sleep(300); }
+      await waitFor('the corner window', "document.body.classList.contains('player-docked') && !document.getElementById('app').inert && !!document.querySelector('#player-screen video') && !document.querySelector('#player-screen video').paused", 5000);
+      await press('Y');
+      await waitFor('the full player again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked') && document.getElementById('app').inert", 3000);
+      await press('B');
+      await waitFor('the corner window again', "document.body.classList.contains('player-docked')", 3000);
+      await js("document.querySelector('.dock-close').click(); true");
+      await waitFor('the player stopped', "document.getElementById('player-screen').hidden && !document.body.classList.contains('player-docked')", 3000);
+      finish(0, `sent and echoed, duplicate refused and marked, emote inserted, quick chat sent from the composer and the overlay: ${JSON.stringify(own.map((m) => m.text))}; Back docks the player in a corner, Y brings it back, ✕ stops it`);
     } catch (e) {
       await shot('FAILED').catch(() => {});
       finish(1, e.message);

@@ -15,7 +15,7 @@ import { anyVideoPlaying } from './playback.js';
 export function createPip({ doc, native, enabled }) {
   let sent = null; // "wanted|playing" last told to the activity
   let inPip = false;
-  const playerOpen = () => !!(doc.body && doc.body.classList.contains('player-active'));
+  const playerOpen = () => !!(doc.body && (doc.body.classList.contains('player-active') || doc.body.classList.contains('player-docked'))); // the corner window too
   const current = () => {
     const playing = playerOpen() && anyVideoPlaying(doc);
     return { wanted: !!enabled() && playing, playing };

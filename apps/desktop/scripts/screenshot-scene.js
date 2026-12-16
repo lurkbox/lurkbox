@@ -79,6 +79,9 @@ const SETUP = {
   'phone-following': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-channel': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-player': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
+  // Back from the player: the corner window over the lists (player.dock); a tap makes it big again.
+  docked: {},
+  'phone-docked': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-clip': { touch: true, settings: { clipPeriod: 'all', clipAutoplay: false }, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-landscape': { touch: true, settings: { chatDefault: true }, env: { LURKBOX_DEMO_SIZE: '915x412' } },
   'tablet-following': { touch: true, env: { LURKBOX_DEMO_SIZE: '1280x800' } },
@@ -304,6 +307,32 @@ app.on('browser-window-created', (_e, win) => {
       // And back to a picture.
       await js("window.__lurkbox.player.embed.setQuality('auto'); true");
       await waitFor('video again', "(() => { const v = document.querySelector('#player-host video'); return !document.getElementById('player-stage').classList.contains('audio-only') && v && !v.paused && v.getVideoPlaybackQuality().totalVideoFrames > 10; })()", 20000);
+    },
+    async docked() {
+      await openFirstLive();
+      await sleep(1500);
+      await press('B');
+      await waitFor('the corner window', "document.body.classList.contains('player-docked') && !document.getElementById('app').inert && document.getElementById('content').contains(document.activeElement)");
+      await settle();
+      await shoot('docked');
+      await press('Y');
+      await waitFor('the full player again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked') && window.__lurkbox.player.active");
+      await press('B');
+      await waitFor('the corner window again', "document.body.classList.contains('player-docked')");
+      await js("document.querySelector('.dock-close').click(); true");
+      await waitFor('the player closed', "!window.__lurkbox.player.active && !document.body.classList.contains('player-docked')");
+    },
+    async 'phone-docked'() {
+      await layoutIs('phone');
+      await tapFirstLive();
+      await sleep(1500);
+      await js("window.__lurkbox.player.leave(); true");
+      await waitFor('the corner window', "document.body.classList.contains('player-docked')");
+      await settle();
+      await shoot('phone-docked');
+      const r = await js("(() => { const r = document.getElementById('player-screen').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()");
+      await tapXY(r[0], r[1]);
+      await waitFor('the full player again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked')");
     },
     async 'player-prediction'() {
       await openFirstLive();
