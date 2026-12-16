@@ -274,3 +274,6 @@ body.touch-ui { --dock-bottom: calc(1.2rem + var(--sa-bottom)); --dock-right: ca
 body.layout-phone { --dock-w: min(15rem, 58vw); --dock-bottom: calc(4.8rem + var(--sa-bottom)); }
 body.layout-phone.orient-landscape { --dock-w: min(15rem, 34vw); }
 body.touch-ui .dock-close { width: var(--touch-min, 2.75rem); height: var(--touch-min, 2.75rem); }
+/* The player's safe-area padding (the status bar above a portrait video, the gesture bar below it) is for the whole
+   screen: in the corner window it pushed the video down and cut its bottom off. */
+body.touch-ui.player-docked #player-screen, body.touch-ui.player-docked #player-stage { padding: 0 !important; }
