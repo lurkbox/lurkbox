@@ -25,6 +25,7 @@ const SETUP = {
   player: {},
   'player-popover': {},
   'player-chat': { settings: { chatDefault: true } },
+  'player-chat-ticker': { settings: { chatDefault: true, chatTicker: true, chatVPos: 'bottom' } },
   'player-chat-overlay': { settings: { chatDefault: true, chatOverlay: true, chatOverlayOpacity: 45, chatHeight: 65, chatVPos: 'bottom' } },
   'player-rewind': {},
   // A past broadcast at 12:00 with its chat replay beside it (the demo's made-up comments).
@@ -331,6 +332,21 @@ app.on('browser-window-created', (_e, win) => {
       await chatToEnd();
       await settle();
       await shoot('player-chat');
+    },
+    async 'player-chat-ticker'() {
+      // Chat as one line scrolling along the bottom of the video (issue #99): no panel, no message box.
+      await openFirstLive();
+      await waitFor('the ticker', "!!document.querySelector('.ticker-strip:not([hidden]) .ticker-item')", 20000);
+      const box = await js("(() => { const t = document.querySelector('.ticker-strip'); const r = t.getBoundingClientRect(); const v = document.getElementById('player-stage').getBoundingClientRect(); return { h: r.height, bottom: Math.round(v.bottom - r.bottom), chat: getComputedStyle(document.getElementById('chat')).display, composer: !!document.querySelector('#chat .chat-composer:not([hidden])') }; })()");
+      if (box.h > 80) throw new Error(`the ticker is ${box.h}px high, not one line`);
+      if (box.chat !== 'none') throw new Error('the chat panel shows beside the ticker');
+      const x0 = await js("document.querySelector('.ticker-track').getBoundingClientRect().left");
+      await sleep(1000);
+      const x1 = await js("document.querySelector('.ticker-track').getBoundingClientRect().left");
+      if (!(x1 < x0)) throw new Error('the ticker does not move left');
+      await sleep(4000);
+      await settle();
+      await shoot('player-chat-ticker');
     },
     async 'player-chat-overlay'() {
       await openFirstLive();

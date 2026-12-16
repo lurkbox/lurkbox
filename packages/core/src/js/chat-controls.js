@@ -28,6 +28,7 @@ export function chatControlSpecs(settings, env = {}) {
   const over = chatOverActive({ layout: L, style, direct: env.direct !== false });
   const heightOk = env.heightApplies !== false;
   const short = L.chatHeight < HEIGHT.max;
+  const ticker = !twitch && L.chatTicker; // one line: the panel's size, side and background don't apply
   const specs = [
     { key: 'chatStyle', type: 'choice', label: 'Style', value: style,
       options: [{ value: 'lurkbox', label: 'Lurkbox chat' }, { value: 'twitch', label: 'Twitch chat' }],
@@ -40,33 +41,36 @@ export function chatControlSpecs(settings, env = {}) {
           patch: (v) => ({ twitchChatSize: v }) }
       : { key: 'chatTextSize', type: 'slider', label: 'Text size', range: TEXT_SIZE, value: L.chatTextSize,
           text: pct(L.chatTextSize), patch: (v) => ({ chatTextSize: v }) },
-    { key: 'chatWidth', type: 'slider', label: 'Width', range: WIDTH, value: widthNow,
+    { key: 'chatTicker', type: 'toggle', label: 'One line (ticker)', value: !!L.chatTicker, disabled: twitch, hidden: twitch,
+      note: L.chatTicker ? 'Names and messages scroll along the top or bottom of the video. Read-only: switch it off to type.' : 'Chat as one scrolling line over the video, so the picture stays visible.',
+      patch: (v) => ({ chatTicker: !!v }) },
+    { key: 'chatWidth', type: 'slider', label: 'Width', range: WIDTH, value: widthNow, hidden: ticker,
       text: L.chatWidth === 'auto' ? `Auto · ${widthNow}%` : pct(widthNow),
       note: over ? 'Over the video, the chat floats on top at this width.' : 'The video shrinks beside the chat.',
       patch: (v) => ({ chatWidth: v }) },
-    { key: 'chatSide', type: 'choice', label: 'Side', value: L.chatSide,
+    { key: 'chatSide', type: 'choice', label: 'Side', value: L.chatSide, hidden: ticker,
       options: [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }],
       patch: (v) => ({ chatSide: v === 'left' ? 'left' : 'right' }) },
     { key: 'chatHeight', type: 'slider', label: 'Height', range: HEIGHT, value: L.chatHeight, text: pct(L.chatHeight),
-      disabled: !heightOk,
+      disabled: !heightOk, hidden: ticker,
       note: !heightOk ? 'Not used in this layout: the chat fills the space under the video.'
         : !short ? ''
           : over ? 'At the bottom, the chat moves up while the controls are shown.' : 'The video keeps its size.',
       patch: (v) => ({ chatHeight: v }) },
     { key: 'chatVPos', type: 'choice', label: 'Position', value: L.chatVPos,
       options: [{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }],
-      disabled: !heightOk, hidden: !short,
+      disabled: !heightOk && !ticker, hidden: !short && !ticker,
       patch: (v) => ({ chatVPos: v === 'top' ? 'top' : 'bottom' }) },
     { key: 'chatBgOpacity', type: 'slider', label: 'Background', range: OPACITY, value: L.chatBgOpacity,
-      text: pct(L.chatBgOpacity), disabled: twitch || over, hidden: twitch || over,
+      text: pct(L.chatBgOpacity), disabled: twitch || over, hidden: twitch || over || ticker,
       note: twitch ? 'Twitch chat draws its own background.' : over ? 'Over the video, the setting below applies.' : '',
       patch: (v) => ({ chatBgOpacity: v }) },
-    { key: 'chatOverlay', type: 'toggle', label: 'Over the video', value: !!L.chatOverlay, disabled: twitch,
+    { key: 'chatOverlay', type: 'toggle', label: 'Over the video', value: !!L.chatOverlay, disabled: twitch, hidden: ticker,
       note: twitch ? 'Lurkbox chat only: Twitch\'s chat and player pause when something covers them.'
         : env.direct === false && L.chatOverlay ? 'On the Twitch player engine chat stays beside the video (the player pauses when covered).' : '',
       patch: (v) => ({ chatOverlay: !!v }) },
     { key: 'chatOverlayOpacity', type: 'slider', label: 'Background over the video', range: OPACITY,
-      value: L.chatOverlayOpacity, text: pct(L.chatOverlayOpacity), disabled: twitch || !L.chatOverlay, hidden: twitch || !L.chatOverlay,
+      value: L.chatOverlayOpacity, text: pct(L.chatOverlayOpacity), disabled: twitch || (!L.chatOverlay && !ticker), hidden: twitch || (!L.chatOverlay && !ticker),
       patch: (v) => ({ chatOverlayOpacity: v }) },
   ];
   return specs;

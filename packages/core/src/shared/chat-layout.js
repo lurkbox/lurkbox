@@ -1,4 +1,5 @@
-// Live chat layout: text size, panel width, side, height and position, background opacity and the "over the video" mode. Pure maths,
+// Live chat layout: text size, panel width, side, height and position, background opacity, the "over the video" mode
+// and the one-line ticker. Pure maths,
 // shared by the player (chat pop-over), Settings → Chat and the settings schema. ES module.
 import { TWITCH_CHAT_LAYOUT_PX, twitchChatPanelWidth } from './tv-zoom.js';
 
@@ -13,6 +14,7 @@ export const CHAT_LAYOUT_DEFAULTS = Object.freeze({
   chatBgOpacity: 100, // side panel background, percent (0..100)
   chatOverlay: false, // Lurkbox chat over the video instead of beside it
   chatOverlayOpacity: 55, // background of the chat over the video, percent (0..100)
+  chatTicker: false, // Lurkbox chat as one scrolling line at chatVPos (top/bottom) of the video, read-only (chat-ticker.js)
 });
 
 export const TEXT_SIZE = Object.freeze({ min: 75, max: 250, step: 5 });
@@ -53,6 +55,7 @@ export function sanitizeChatLayout(patch) {
   if ('chatVPos' in patch) out.chatVPos = patch.chatVPos === 'top' ? 'top' : 'bottom';
   if ('chatBgOpacity' in patch) out.chatBgOpacity = snap(patch.chatBgOpacity, OPACITY) ?? CHAT_LAYOUT_DEFAULTS.chatBgOpacity;
   if ('chatOverlay' in patch) out.chatOverlay = !!patch.chatOverlay;
+  if ('chatTicker' in patch) out.chatTicker = !!patch.chatTicker;
   if ('chatOverlayOpacity' in patch) out.chatOverlayOpacity = snap(patch.chatOverlayOpacity, OPACITY) ?? CHAT_LAYOUT_DEFAULTS.chatOverlayOpacity;
   return out;
 }

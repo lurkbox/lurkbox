@@ -5,24 +5,31 @@
 #     LURKBOX_HOST     user@host of the device (required)
 #     LURKBOX_STEAMID  Steam userdata id (optional; found automatically when there is only one)
 #     LURKBOX_BACKUPS  local folder for shortcuts.vdf backups (default: ./.deploy-backups)
+#     LURKBOX_SSH_KEY  use this SSH key (key-only devices) instead of password SSH
+#     LURKBOX_APPIMAGE the AppImage to install (default: the newest dist/Lurkbox-*.AppImage), e.g. a release download
 #   For password SSH, point SSH_ASKPASS at a helper that prints the password; this script never stores it.
 #   --restart-steam restarts Steam (needed the first time, to see the shortcut), but only if no game is running.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."   # repo root: dist/ and assets/ live there
 SCRIPTS=apps/desktop/scripts
 
-[[ -f $SCRIPTS/deploy.local.env ]] && source "$SCRIPTS/deploy.local.env"
+# A host given in the environment is a different device: its settings come from the environment, not the local file.
+[[ -f $SCRIPTS/deploy.local.env && -z ${LURKBOX_HOST:-} ]] && source "$SCRIPTS/deploy.local.env"
 HOST=${LURKBOX_HOST:?Set LURKBOX_HOST (e.g. in $SCRIPTS/deploy.local.env)}
 BACKUPS=${LURKBOX_BACKUPS:-.deploy-backups}
-export SSH_ASKPASS_REQUIRE=${SSH_ASKPASS_REQUIRE:-force}
-SSH_OPTS=(-o PubkeyAuthentication=no -o ConnectTimeout=10)
+if [[ -n ${LURKBOX_SSH_KEY:-} ]]; then
+  SSH_OPTS=(-i "$LURKBOX_SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10)
+else
+  export SSH_ASKPASS_REQUIRE=${SSH_ASKPASS_REQUIRE:-force}
+  SSH_OPTS=(-o PubkeyAuthentication=no -o ConnectTimeout=10)
+fi
 ssh_() { ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
 scp_() { scp -q "${SSH_OPTS[@]}" "$@"; }
 # A value quoted for the remote shell (paths inside ssh_ command strings).
 q() { printf '%q' "$1"; }
 
-APPIMAGE=$(ls -t dist/Lurkbox-*.AppImage 2>/dev/null | head -1 || true)
-[[ -n $APPIMAGE ]] || { echo "No dist/Lurkbox-*.AppImage; run npm run dist first" >&2; exit 1; }
+APPIMAGE=${LURKBOX_APPIMAGE:-$(ls -t dist/Lurkbox-*.AppImage 2>/dev/null | head -1 || true)}
+[[ -n $APPIMAGE && -f $APPIMAGE ]] || { echo "No AppImage (dist/Lurkbox-*.AppImage or LURKBOX_APPIMAGE); run npm run dist first" >&2; exit 1; }
 REMOTE_DIR=/home/deck/Applications
 STEAMID=${LURKBOX_STEAMID:-$(ssh_ 'ls ~/.local/share/Steam/userdata | grep -E "^[0-9]+$" | grep -v "^0$"' | head -2 | { read -r a; read -r b || true; [[ -z ${b:-} ]] && echo "$a"; })}
 [[ -n $STEAMID ]] || { echo "Several Steam users on the device; set LURKBOX_STEAMID" >&2; exit 1; }
