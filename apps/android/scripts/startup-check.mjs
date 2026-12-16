@@ -176,7 +176,7 @@ try {
     const t0 = performance.now(); const log = (what) => window.__trace.push(Math.round(performance.now() - t0) + 'ms ' + what + ' ' + (new Error().stack || '').split('\\n').slice(2, 7).join(' < '));
     for (const k of ['close', 'openLive', 'show']) { const f = p[k].bind(p); p[k] = (...a) => { log(k + ' ' + JSON.stringify(a[0] && a[0].login || '')); return f(...a); }; }
     return true; })()`);
-  const started = adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
+  const started = adb('shell', 'am', 'start', ...(process.env.NO_WAIT ? [] : ['-W']), '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
   const opened = await waitFor('the channel from the notification', async () => {
     const p = await evalPage('(() => { const p = window.__lurkbox.player; return p && p.current ? { active: !!p.active, login: p.current.login || null } : null; })()');
     if (p && p.active && p.login === 'twitch') return p;
