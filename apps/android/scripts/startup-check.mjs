@@ -171,12 +171,12 @@ try {
 
   // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
   const before = await evalPage('performance.timeOrigin');
-  // TEMP: record what opens and closes the player
+  // What opens and closes the player from here on, for the failure report (a flake seen a few times, not reproduced).
   await evalPage(`(() => { const p = window.__lurkbox.player; window.__trace = [];
     const t0 = performance.now(); const log = (what) => window.__trace.push(Math.round(performance.now() - t0) + 'ms ' + what + ' ' + (new Error().stack || '').split('\\n').slice(2, 7).join(' < '));
     for (const k of ['close', 'openLive', 'show']) { const f = p[k].bind(p); p[k] = (...a) => { log(k + ' ' + JSON.stringify(a[0] && a[0].login || '')); return f(...a); }; }
     return true; })()`);
-  const started = adb('shell', 'am', 'start', ...(process.env.NO_WAIT ? [] : ['-W']), '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
+  const started = adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
   const opened = await waitFor('the channel from the notification', async () => {
     const p = await evalPage('(() => { const p = window.__lurkbox.player; return p && p.current ? { active: !!p.active, login: p.current.login || null } : null; })()');
     if (p && p.active && p.login === 'twitch') return p;
@@ -198,10 +198,6 @@ try {
     throw e;
   });
   console.log(`opened from a notification: ${JSON.stringify(opened)}`);
-  // TEMP diagnostics
-  console.log(`am start: ${started.replace(/\n/g, ' | ')}`);
-  try { console.log(`DevTools targets: ${JSON.stringify((await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).map((t) => `${t.type} ${t.url.slice(0, 60)} ${t.description || ''}`))}`); } catch {}
-  console.log(`page: ${JSON.stringify(await evalPage('({ visible: document.visibilityState, focus: document.hasFocus(), w: innerWidth, h: innerHeight, body: document.body.className, videos: document.querySelectorAll("video").length })'))}`);
 } catch (e) {
   failed = e.message;
 } finally {
