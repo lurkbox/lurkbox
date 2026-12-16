@@ -198,6 +198,27 @@ try {
     throw e;
   });
   console.log(`opened from a notification: ${JSON.stringify(opened)}`);
+
+  // Picture-in-picture: a video playing in the open player, then Home: Android 12+ moves it to the small window by
+  // itself (pip.js tells MainActivity, which sets setAutoEnterEnabled). A canvas stream stands in for the stream.
+  const played = await evalPage(`(async () => {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 90;
+    const g = c.getContext('2d'); let n = 0;
+    window.__pipTimer = setInterval(() => { g.fillStyle = n++ % 2 ? '#a33' : '#3a3'; g.fillRect(0, 0, 160, 90); }, 100);
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = c.captureStream(10);
+    document.getElementById('player-host').append(v);
+    await v.play();
+    return !v.paused;
+  })()`);
+  if (!played) throw new Error('the test video did not play');
+  await waitFor('the picture-in-picture request', () => adbTry('logcat', '-d', '-s', 'Lurkbox:*').split('\n').filter((l) => l.includes('[pip]')).pop(), 15_000)
+    .then((l) => console.log(`pip: ${l.replace(/^.*\[pip\]/, '[pip]')}`));
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+  const pinned = await waitFor('picture-in-picture after Home', () => {
+    const tasks = adbTry('shell', 'dumpsys', 'activity', 'activities').split('\n').filter((l) => l.includes(APP_ID) && /mode=|windowingMode|pinned/i.test(l));
+    return tasks.find((l) => /pinned/i.test(l)) || (() => { throw new Error(tasks.slice(0, 3).map((l) => l.trim()).join(' | ') || 'no task lines'); })();
+  }, 15_000);
+  console.log(`picture-in-picture: ${pinned.trim().slice(0, 160)}`);
 } catch (e) {
   failed = e.message;
 } finally {

@@ -146,10 +146,19 @@ public class MainActivity extends BridgeActivity {
     /** From the page: whether leaving the app should go to picture-in-picture, and the play/pause button's state. */
     void setPip(boolean wanted, boolean playing) {
         runOnUiThread(() -> {
+            boolean changed = wanted != pipWanted;
             pipWanted = wanted;
             pipPlaying = playing;
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !pipSupported(this)) return;
-            try { setPictureInPictureParams(pipParams()); } catch (Exception ignored) { /* the system refused; nothing to do */ }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !pipSupported(this)) {
+                if (changed) android.util.Log.i("Lurkbox", "[pip] not supported on this device");
+                return;
+            }
+            try {
+                setPictureInPictureParams(pipParams());
+                if (changed) android.util.Log.i("Lurkbox", "[pip] on leaving the app: " + (wanted ? "picture-in-picture" : "nothing"));
+            } catch (Exception e) {
+                android.util.Log.w("Lurkbox", "[pip] the system refused the parameters: " + e);
+            }
         });
     }
 
