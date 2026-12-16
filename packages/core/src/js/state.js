@@ -103,6 +103,7 @@ export const QUALITY_OPTIONS = [
   { value: '480p30', label: '480p' },
   { value: '360p30', label: '360p' },
   { value: '160p30', label: '160p' },
+  { value: 'audio_only', label: 'Audio only' },
 ];
 export const THEMES = [
   { value: 'lurkbox', label: 'Lurkbox' },

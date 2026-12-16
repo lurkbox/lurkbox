@@ -1,14 +1,16 @@
 // Direct HLS engine (hls.js in a <video>), shaped like the subset of the
 // Twitch.Player API the player uses, so both engines share the same overlay.
 import { loadScript } from './ui.js';
-import { parseQualities, adState, shouldFallback, fatalAction, unrecoverableLoad, resumeDecision, codecsFor, catchUpRate, CODEC_TYPES, levelPlan, levelLabel } from './hls-util.js';
+import { parseQualities, adState, shouldFallback, fatalAction, unrecoverableLoad, resumeDecision, codecsFor, catchUpRate, CODEC_TYPES, levelPlan, levelLabel, AUDIO_ONLY, audioOnlyMaster } from './hls-util.js';
 
-export const EVENTS = { READY: 'ready', PLAYING: 'playing', PAUSE: 'pause', ONLINE: 'online', OFFLINE: 'offline', ENDED: 'ended' };
+export const EVENTS = { READY: 'ready', PLAYING: 'playing', PAUSE: 'pause', ONLINE: 'online', OFFLINE: 'offline', ENDED: 'ended', AUDIO_ONLY: 'audioonly' };
 
 export class DirectEngine {
   /**
    * One engine per <video>: the single player has one, multi-view one per tile (each its own hls.js instance; they
    * share nothing but the loaded hls.js script). tag: the log prefix ('direct', 'multi:<login>').
+   * quality: the one to start with ('audio_only' loads the audio-only playlist straight away; anything else starts on
+   * Auto and the player picks the default once the qualities are known).
    * @param {HTMLElement} host @param {{onFallback: (reason) => void, onAd: (ad) => void, log: (msg) => void, quality: string, tag?: string}} opts
    */
   constructor(host, opts) {
@@ -24,7 +26,9 @@ export class DirectEngine {
     host.replaceChildren(this.video);
     this.hls = null;
     this.qualities = [];
-    this.quality = 'auto';
+    this.quality = opts.quality === AUDIO_ONLY ? AUDIO_ONLY : 'auto';
+    this.audioAvailable = false; // the stream has an audio-only rendition
+    this.audioOnly = false; // playing it now
     this.capHeight = null; // background quality cap (px), null = none
     this.fatalCount = 0;
     this.ad = { inAd: false };
@@ -77,6 +81,11 @@ export class DirectEngine {
     this.milestone('master', r.authed ? 'signed in' : 'anonymous');
     this.opts.log(`[${this.tag}] master ok in ${Math.round(performance.now() - t0)} ms (${r.authed ? 'signed-in token' : `anon token: ${r.anonReason || '?'}`}), codecs ${codecs.join(',')} (${this.forceH264 ? 'H.264 forced after a fatal error' : `setting: ${pref}`})`);
     this.qualities = parseQualities(r.master).filter((q) => !q.audioOnly);
+    this.master = r.master;
+    const audioMaster = audioOnlyMaster(r.master);
+    this.audioAvailable = !!audioMaster;
+    if (this.quality === AUDIO_ONLY && !audioMaster) this.quality = 'auto'; // this one has none
+    this.setAudioOnly(this.quality === AUDIO_ONLY);
     await loadScript('/vendor/hls.min.js');
     const Hls = window.Hls;
     if (!Hls || !Hls.isSupported()) { this.opts.onFallback('hls.js unsupported'); return; }
@@ -100,7 +109,7 @@ export class DirectEngine {
     });
     this.v.preservesPitch = true;
     this.hls = hls;
-    const url = URL.createObjectURL(new Blob([r.master], { type: 'application/vnd.apple.mpegurl' }));
+    const url = URL.createObjectURL(new Blob([this.audioOnly ? audioMaster : r.master], { type: 'application/vnd.apple.mpegurl' }));
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       URL.revokeObjectURL(url);
       this.emit(EVENTS.READY);
@@ -141,7 +150,7 @@ export class DirectEngine {
     hls.loadSource(url);
     hls.attachMedia(this.v);
     clearTimeout(this.framesTimer);
-    this.framesTimer = setTimeout(() => {
+    this.framesTimer = this.audioOnly ? null : setTimeout(() => {
       const q = this.v.getVideoPlaybackQuality ? this.v.getVideoPlaybackQuality() : null;
       if (!q || q.totalVideoFrames === 0) {
         const d = shouldFallback({ type: 'no-frames' });
@@ -296,10 +305,31 @@ export class DirectEngine {
   getCurrentTime() { return this.v.currentTime; }
   getEnded() { return this.v.ended; }
   getQualities() {
-    return [{ group: 'auto', name: 'Auto' }, ...this.qualities.map((q) => ({ group: q.group, name: q.name }))];
+    return [{ group: 'auto', name: 'Auto' }, ...this.qualities.map((q) => ({ group: q.group, name: q.name })),
+      ...(this.audioAvailable ? [{ group: AUDIO_ONLY, name: 'Audio only' }] : [])];
   }
   getQuality() { return this.quality; }
-  setQuality(group) { this.quality = group; this.applyQuality(); }
+  isAudioOnly() { return this.audioOnly; }
+  setQuality(group) {
+    const audio = group === AUDIO_ONLY;
+    if (audio && !this.audioAvailable) return;
+    this.quality = group;
+    if (audio === this.audioOnly || !this.target) { this.applyQuality(); return; }
+    // To or from audio only: another playlist. A video goes on from where it was; live goes on at the edge.
+    const t = this.target;
+    const at = t.video ? this.v.currentTime : undefined;
+    this.opts.log(`[${this.tag}] ${audio ? 'audio only' : `video (${group})`}: reloading`);
+    this.load({ ...t, startAt: Number.isFinite(at) && at > 0 ? at : t.startAt }, { retry: true });
+  }
+
+  /** Audio only on or off: the <video> gets a class (Android leaves it out of keep-screen-on and picture-in-picture). */
+  setAudioOnly(on) {
+    on = !!on;
+    this.v.classList.toggle('audio-only', on);
+    if (on === this.audioOnly) return;
+    this.audioOnly = on;
+    this.emit(EVENTS.AUDIO_ONLY, on);
+  }
 
   teardownHls() {
     clearTimeout(this.framesTimer);

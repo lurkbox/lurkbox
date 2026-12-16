@@ -34,6 +34,31 @@ export function parseQualities(master) {
   return out;
 }
 
+/** The quality group of Twitch's audio-only rendition (also a Settings → Player default quality). */
+export const AUDIO_ONLY = 'audio_only';
+
+/**
+ * The master playlist cut down to its audio-only rendition, or null when it has none. hls.js leaves an audio-only
+ * variant out of a master that also has video, so audio only is played as a playlist of its own (one level).
+ */
+export function audioOnlyMaster(master) {
+  const lines = String(master).split(/\r?\n/);
+  const out = [];
+  let found = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.startsWith('#EXT-X-STREAM-INF:')) {
+      const uri = lines[i + 1];
+      if (attrs(line.slice(18)).VIDEO === AUDIO_ONLY && uri && !uri.startsWith('#')) { out.push(line, uri); found = true; }
+      i++; // its URI line
+      continue;
+    }
+    if (line.startsWith('#EXT-X-MEDIA:') && attrs(line.slice(13))['GROUP-ID'] !== AUDIO_ONLY) continue;
+    if (line.trim()) out.push(line);
+  }
+  return found ? `${out.join('\n')}\n` : null;
+}
+
 /**
  * Ad markers from EXT-X-DATERANGE entries (objects with CLASS, START-DATE, DURATION
  * and X-TV-TWITCH-* attributes, or raw playlist text). Returns
@@ -128,14 +153,17 @@ export function pickDefaultQuality(qualities, want) {
   if (!want || want === 'auto') return null;
   const qs = (qualities || []).filter((q) => q.group && q.group !== 'auto');
   if (!qs.length) return null;
-  let pick = qs.find((q) => q.group === want);
-  if (!pick && want === 'chunked') pick = qs[0];
+  if (want === AUDIO_ONLY) return qs.find((q) => q.group === AUDIO_ONLY) || null; // no audio only: Auto
+  const video = qs.filter((q) => q.group !== AUDIO_ONLY);
+  if (!video.length) return null;
+  let pick = video.find((q) => q.group === want);
+  if (!pick && want === 'chunked') pick = video[0];
   if (!pick) {
     const [wh, wf] = qualityHeight(want) || [720, 30];
-    const scored = qs.map((q) => ({ q, hf: qualityHeight(q.name || q.group) }))
+    const scored = video.map((q) => ({ q, hf: qualityHeight(q.name || q.group) }))
       .filter((x) => x.hf && (x.hf[0] < wh || (x.hf[0] === wh && x.hf[1] <= wf)))
       .sort((a, b) => b.hf[0] - a.hf[0] || b.hf[1] - a.hf[1]);
-    pick = scored.length ? scored[0].q : qs[qs.length - 1];
+    pick = scored.length ? scored[0].q : video[video.length - 1];
   }
   return pick;
 }
