@@ -835,6 +835,12 @@ app.on('browser-window-created', (_e, win) => {
       await chatToEnd();
       await settle();
       await shoot('phone-landscape');
+      // The chat settings sheet over the swiped-in chat: the sheet is on top, its buttons not under the chat.
+      await js("window.__lurkbox.player.showOverlay(); window.__lurkbox.player.openPopover('chat'); true");
+      await settle();
+      const covered = await js(`(() => { const b = document.querySelector('.po-pop .cc-toggle'); if (!b) return 'no buttons'; const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(top) ? '' : 'covered by ' + (top && (top.id || top.className)); })()`);
+      if (covered) throw new Error(`chat settings sheet: ${covered}`);
+      await shoot('phone-landscape-chat-settings');
     },
     async 'tablet-following'() {
       await layoutIs('tablet');

@@ -4,7 +4,7 @@ import { A, B, X, Y, LB, RB, START, BACK, UP, DOWN, LEFT, RIGHT, DIRECTIONS, hin
 import { Scrubber, seekJump, fmtTime, resumeDecision, storyboardFrame, parseHelixDuration, matchArchive, rewindGeometry, rewindTarget } from './seek.js';
 import { SeekBar } from './seekbar.js';
 import { TwitchChatFrame } from './twitch-chat.js';
-import { canFullscreen, toggleFullscreen } from './immersive.js';
+import { canFullscreen, toggleFullscreen, isRotated } from './immersive.js';
 import { ChatTicker } from './chat-ticker.js';
 import { pickDropsChip } from './drops.js';
 import { StartTimeline } from './start-timeline.js';
@@ -808,6 +808,9 @@ export class Player {
   }
 
   onPlaying() {
+    // The Twitch player's <video> is in its own frame: hosts that watch playback (Android's picture-in-picture and
+    // keep-screen-on) read this class too.
+    document.body.classList.add('player-playing');
     if (this.vodTimeline && this.current && this.current.kind === 'video') { vlog(this.vodTimeline.finish('PLAYING', this.embed && !this.embed.isDirect ? 'Twitch player' : '')); this.vodTimeline = null; }
     if (!this.playingSeen) {
       plog(`PLAYING after ${Math.round(performance.now() - (this.loadedAt || 0))} ms`);
@@ -828,6 +831,7 @@ export class Player {
 
   // The app never pauses on its own; if the embed paused itself, resume.
   onPaused() {
+    document.body.classList.remove('player-playing');
     clearTimeout(this.resumeTimer);
     if (!this.active || this.userPaused) return;
     if (this.embed && this.embed.getEnded && this.safe(() => this.embed.getEnded()) === true) return; // the end, not a stall
@@ -911,6 +915,7 @@ export class Player {
     this.destroyEngine(); // removes the iframe/video and stops playback
     this.showAd({ inAd: false });
     this.current = null;
+    document.body.classList.remove('player-playing');
     this.screen.hidden = true;
     document.getElementById('app').inert = false;
   }
@@ -1594,7 +1599,7 @@ export class Player {
       engine,
       this.current && this.current.kind === 'live' && !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Add stream to multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.watchWith(this.current); }, { class: 'po-item', dataset: { focusKey: 'pop-multi' } }) : null,
       resume,
-      canFullscreen() ? button([icon('fullscreen', 'po-item-icon'), el('span', {}, 'Fullscreen')], () => { this.pop.close({ returnFocus: false }); toggleFullscreen(); }, { class: 'po-item', dataset: { focusKey: 'pop-fullscreen' } }) : null,
+      canFullscreen() ? button([icon('fullscreen', 'po-item-icon'), el('span', {}, isRotated() ? 'Exit full screen' : 'Fullscreen')], () => { this.pop.close({ returnFocus: false }); toggleFullscreen(); }, { class: 'po-item', dataset: { focusKey: 'pop-fullscreen' } }) : null,
       mini,
       sleep,
       shot,
