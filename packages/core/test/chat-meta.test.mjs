@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseIrc, ircEvent, shiftEmotes } from '../src/js/chat.js';
-import { mentionsYou, parseHighlightWords, fmtDuration, paidAmount, atParts } from '../src/js/chat-meta.js';
+import { mentionsYou, parseHighlightWords, fmtDuration, paidAmount, atParts, paidLevel, pinMs } from '../src/js/chat-meta.js';
 import { buildSendRequest } from '../src/js/chat-send.js';
 
 const ev = (line) => ircEvent(parseIrc(line));
@@ -20,7 +20,7 @@ test('a plain message has no meta (the old shape)', () => {
 
 test('cheers, first messages, highlights, rewards, Power-ups, Hype Chat and Shared Chat', () => {
   const m = ev('@bits=100;first-msg=1;msg-id=highlighted-message;custom-reward-id=abc;room-id=1;source-room-id=2;pinned-chat-paid-amount=500;pinned-chat-paid-exponent=2;pinned-chat-paid-currency=USD :x!x@x PRIVMSG #c :Cheer100 hi').meta;
-  assert.deepEqual(m, { bits: 100, first: true, highlighted: true, reward: true, paid: '$5.00', sourceRoomId: '2' });
+  assert.deepEqual(m, { bits: 100, first: true, highlighted: true, reward: true, paid: '$5.00', paidLevel: 1, sourceRoomId: '2' });
   assert.equal(ev('@msg-id=gigantified-emote-message :x!x@x PRIVMSG #c :Kappa').meta.giant, true);
   assert.equal(ev('@msg-id=animated-message;animation-id=rainbow-eclipse :x!x@x PRIVMSG #c :wow').meta.animated, 'rainbow-eclipse');
   assert.equal(ev('@room-id=1;source-room-id=1 :x!x@x PRIVMSG #c :same room').meta, undefined, 'its own room is not "shared"');
@@ -91,4 +91,15 @@ test('@names split out with the chatter\'s colour; you are marked; emails and pa
   assert.equal(parts[5].s, '! mail me@x.com');
   assert.equal(parts[7].s, ' (');
   assert.deepEqual(atParts([{ t: 'text', s: 'no at here' }], () => ''), [{ t: 'text', s: 'no at here' }]);
+});
+
+test('Hype Chat: its level (1–10) and how long it stays pinned', () => {
+  assert.equal(paidLevel({ 'pinned-chat-paid-level': 'THREE' }), 3);
+  assert.equal(paidLevel({ 'pinned-chat-paid-level': 'TEN' }), 10);
+  assert.equal(paidLevel({}), 1);
+  assert.equal(paidLevel({ 'pinned-chat-paid-level': 'ELEVEN' }), 1);
+  assert.equal(pinMs(1), 30000);
+  assert.equal(pinMs(5), 1800000);
+  assert.equal(pinMs(10), 18000000);
+  assert.equal(pinMs(99), 18000000);
 });
