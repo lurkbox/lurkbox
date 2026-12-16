@@ -267,6 +267,7 @@ body.layout-tablet .settings-tabs { top: calc(-1.6rem - var(--sa-top)); }
 body.touch-ui.orient-portrait .twitch-chat-host.tc-panel.tc-placed { border-top: 1px solid var(--border); padding-bottom: var(--sa-bottom); }
 
 /* The corner window above the phone's bottom tabs. */
+body.touch-ui { --dock-bottom: calc(1.2rem + var(--sa-bottom)); --dock-right: calc(1rem + var(--sa-right)); }
 body.layout-phone { --dock-w: min(15rem, 58vw); --dock-bottom: calc(4.8rem + var(--sa-bottom)); }
 body.layout-phone.orient-landscape { --dock-w: min(15rem, 34vw); }
 body.touch-ui .dock-close { width: var(--touch-min, 2.75rem); height: var(--touch-min, 2.75rem); }
