@@ -82,6 +82,9 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.12" date="2026-12-16">
+      <description><p>On a phone, the video fills the corner window again (it sat under a black bar).</p></description>
+    </release>
     <release version="0.3.11" date="2026-12-16">
       <description><p>On Android, picture-in-picture from the corner window shows only the video.</p></description>
     </release>
