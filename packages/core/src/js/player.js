@@ -29,6 +29,9 @@ import { bindPointerGestures } from './touch.js';
 import { isTouchLayout, isPhoneLayout } from './layout.js';
 
 /** Player log line: console plus userData/lurkbox.log (readable over SSH). */
+/** Back from the player keeps it playing in a corner window (Settings → Player). */
+function dockOnBack() { return state.settings.dockOnBack !== false; }
+
 function plog(msg) {
   console.log(`[player] ${msg}`);
   try { if (window.lurkbox.log) window.lurkbox.log(`[player] ${msg}`); } catch { /* ignore */ }
@@ -156,17 +159,18 @@ export class Player {
     // The iframe ignores the pointer (CSS), so the stage receives all mouse input.
     const stage = document.getElementById('player-stage');
     stage.addEventListener('click', (e) => {
+      if (this.docked) { if (!e.target.closest('.dock-close')) this.nav.undockPlayer(); return; } // the corner window: bigger again
       if (performance.now() - this.touchTapAt < 700) return; // a finger: the touch gestures below handle it
       if (e.target.closest('button, .po-ui, .play-prompt')) return;
       if (this.pop.isOpen) { this.pop.close(); this.bumpOverlay(); return; } // a click outside closes the pop-over
       if (this.overlayVisible()) this.hideOverlay(); else this.showOverlay();
     });
     stage.addEventListener('dblclick', (e) => {
-      if (e.target.closest('button, .po-ui')) return;
+      if (this.docked || e.target.closest('button, .po-ui')) return;
       if (window.lurkbox.toggleFullscreen) window.lurkbox.toggleFullscreen();
     });
     stage.addEventListener('wheel', (e) => {
-      if (e.target.closest('#chat, .po-pop')) return;
+      if (this.docked || e.target.closest('#chat, .po-pop')) return;
       e.preventDefault();
       this.changeVolume(e.deltaY < 0 ? 0.05 : -0.05);
     }, { passive: false });
@@ -874,6 +878,7 @@ export class Player {
   }
 
   show() {
+    if (this.docked) this.undock();
     if (!this.playPrompt) {
       this.playPrompt = el('div', { class: 'play-prompt', hidden: true },
         button('Press A to play', () => { this.hidePlayPrompt(); window.lurkbox.dismissPlayerGate({ play: true }); this.kickPlayback('prompt'); this.armPlayWatchdog(); }, { class: 'primary big' }));
@@ -888,8 +893,55 @@ export class Player {
     this.applyLayout();
   }
 
+  /** Back from the player (B, the back button or gesture, a swipe down): the corner window, or closed. */
+  leave() {
+    if (dockOnBack() && !this.mini) this.nav.dockPlayer();
+    else this.nav.closePlayer();
+  }
+
+  /**
+   * The corner window: the video keeps playing, small, over the listings, which take the input again. A tap or
+   * click (or Y with a controller) makes it big again; its ✕ stops it.
+   */
+  dock() {
+    if (!this.active || this.docked) return;
+    if (this.linePick) this.endLinePick({ toComposer: false });
+    this.pop.close({ returnFocus: false });
+    this.cpop.close({ returnFocus: false });
+    this.hideOverlay();
+    this.hidePlayPrompt();
+    this.composer.setVisible(false);
+    this.closePointsPanel();
+    this.docked = true;
+    if (!this.dockUi) {
+      this.dockUi = el('div', { class: 'dock-ui' },
+        el('button', { class: 'dock-close', type: 'button', 'aria-label': 'Stop', onclick: (e) => { e.stopPropagation(); this.nav.closePlayer(); } }, '\u2715'),
+        el('div', { class: 'dock-hint' }, isTouchLayout() ? '' : 'Y: bigger'));
+      document.getElementById('player-stage').append(this.dockUi);
+    }
+    this.dockUi.hidden = false;
+    document.body.classList.remove('player-active');
+    document.body.classList.add('player-docked');
+    document.getElementById('app').inert = false;
+    this.applyLayout();
+  }
+
+  /** Full size again (closing: the player is closing; nothing to restore). */
+  undock({ closing = false } = {}) {
+    if (!this.docked) return;
+    this.docked = false;
+    if (this.dockUi) this.dockUi.hidden = true;
+    document.body.classList.remove('player-docked');
+    if (closing) return;
+    document.body.classList.add('player-active');
+    document.getElementById('app').inert = true;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    this.applyLayout();
+  }
+
   close() {
     if (this.mini) this.setMini(false);
+    if (this.docked) this.undock({ closing: true });
     if (this.linePick) this.endLinePick({ toComposer: false });
     if (this.vodTimeline) { vlog(this.vodTimeline.finish('left before PLAYING')); this.vodTimeline = null; }
     this.saveResume();
@@ -1444,7 +1496,7 @@ export class Player {
         this.nav.openChannel(c);
         break;
       }
-      case 'back': this.nav.closePlayer(); break;
+      case 'back': this.leave(); break;
       default:
         if (POPOVER_CONTROLS.has(key)) this.openPopover(key, b);
     }
@@ -1596,6 +1648,7 @@ export class Player {
     };
     const items = [
       button([icon('reload', 'po-item-icon'), el('span', {}, 'Reload')], () => { this.pop.close({ returnFocus: false }); this.reload(); }, { class: 'po-item', dataset: { focusKey: 'pop-reload' } }),
+      dockOnBack() ? button([icon('back', 'po-item-icon'), el('span', {}, 'Close the player')], () => { this.pop.close({ returnFocus: false }); this.nav.closePlayer(); }, { class: 'po-item', dataset: { focusKey: 'pop-close' } }) : null,
       engine,
       this.current && this.current.kind === 'live' && !isPhoneLayout() ? button([icon('grid', 'po-item-icon'), el('span', {}, 'Add stream to multi-view')], () => { this.pop.close({ returnFocus: false }); this.nav.watchWith(this.current); }, { class: 'po-item', dataset: { focusKey: 'pop-multi' } }) : null,
       resume,
@@ -2035,6 +2088,7 @@ export class Player {
       skip: (e) => !!e.target.closest('button, .po-ui, .po-pop, .play-prompt, #chat'),
       onTap: ({ x, t }) => {
         this.touchTapAt = t;
+        if (this.docked) { this.nav.undockPlayer(); return; }
         if (!this.active) return;
         if (this.pop.isOpen) { this.pop.close({ returnFocus: false }); this.bumpOverlay(); dbl.reset(); return; }
         const rect = stage.getBoundingClientRect();
@@ -2043,8 +2097,8 @@ export class Player {
         if (this.overlayVisible()) this.hideOverlay(); else this.showOverlay();
       },
       onSwipe: (dir, s) => {
-        if (!this.active || this.pop.isOpen || this.cpop.isOpen || this.raid.active || this.pointsPanel) return;
-        if (dir === 'down' && isPhoneLayout() && !sideways()) { this.nav.closePlayer(); return; }
+        if (!this.active || this.docked || this.pop.isOpen || this.cpop.isOpen || this.raid.active || this.pointsPanel) return;
+        if (dir === 'down' && isPhoneLayout() && !sideways()) { this.leave(); return; }
         if (dir === 'left' && sideways() && !this.chatOn && s.x > window.innerWidth * 0.5) this.toggleChat();
         else if (dir === 'right' && sideways() && this.chatOn) this.toggleChat();
       },
@@ -2343,7 +2397,7 @@ export class Player {
         this.showOverlay();
         return true;
       case B:
-        this.nav.closePlayer();
+        this.leave();
         return true;
       case Y: this.toggleChat(); return true;
       case X: this.jumpToLive(); return true;
