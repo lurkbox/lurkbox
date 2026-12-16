@@ -82,6 +82,9 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.11" date="2026-12-16">
+      <description><p>On Android, picture-in-picture from the corner window shows only the video.</p></description>
+    </release>
     <release version="0.3.10" date="2026-12-16">
       <description><p>Back keeps the stream playing in a corner window; an Audio only quality; followed categories synced with twitch.tv; Hype Chat levels and pinning; the phone player rotates for full screen; Android picture-in-picture fixes.</p></description>
     </release>
