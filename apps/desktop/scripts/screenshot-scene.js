@@ -86,6 +86,8 @@ const SETUP = {
   // Back from the player: the corner window over the lists (player.dock); a tap makes it big again.
   docked: {},
   'phone-docked': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
+  // Android's picture-in-picture window (body.pip) while the corner window plays: only the video, filling it.
+  'phone-docked-pip': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-clip': { touch: true, settings: { clipPeriod: 'all', clipAutoplay: false }, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-landscape': { touch: true, settings: { chatDefault: true }, env: { LURKBOX_DEMO_SIZE: '915x412' } },
   'tablet-following': { touch: true, env: { LURKBOX_DEMO_SIZE: '1280x800' } },
@@ -337,6 +339,21 @@ app.on('browser-window-created', (_e, win) => {
       const r = await js("(() => { const r = document.getElementById('player-screen').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()");
       await tapXY(r[0], r[1]);
       await waitFor('the full player again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked')");
+    },
+    async 'phone-docked-pip'() {
+      await layoutIs('phone');
+      await tapFirstLive();
+      await sleep(1500);
+      await js("window.__lurkbox.player.leave(); true");
+      await waitFor('the corner window', "document.body.classList.contains('player-docked')");
+      win.setContentSize(400, 225); // the picture-in-picture window's 16:9
+      await js("document.body.classList.add('pip'); true");
+      await waitFor('the video filling the window', "(() => { const r = document.getElementById('player-screen').getBoundingClientRect(); const d = document.querySelector('.dock-ui'); return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight && (!d || !d.offsetParent); })()");
+      await settle();
+      await shoot('phone-docked-pip');
+      await js("document.body.classList.remove('pip'); true");
+      win.setContentSize(412, 915);
+      await waitFor('the corner window again', "document.getElementById('player-screen').getBoundingClientRect().width < innerWidth");
     },
     async 'player-prediction'() {
       await openFirstLive();
