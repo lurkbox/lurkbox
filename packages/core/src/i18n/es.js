@@ -153,6 +153,8 @@ export default {
   'Refresh live lists every': 'Actualizar las listas en directo cada',
   'Hide chat and controls when Lurkbox isn\'t focused': 'Ocultar chat y controles cuando Lurkbox no tiene el foco',
   'Shows just the video while another app (e.g. a game under Floater) has focus.': 'Muestra solo el vídeo mientras otra aplicación (p. ej. un juego bajo Floater) tiene el foco.',
+  'Back keeps playing in a corner': 'Atrás sigue reproduciendo en una esquina',
+  'Back from the player shrinks the video to a corner window over the lists. Tap it (Y with a controller) to make it big again; its ✕ stops it. Off: Back closes the player.': 'Atrás en el reproductor reduce el vídeo a una ventana en una esquina sobre las listas. Tócala (Y con un mando) para agrandarla de nuevo; su ✕ lo detiene. Desactivado: Atrás cierra el reproductor.',
   'Picture-in-picture when leaving the app': 'Imagen en imagen al salir de la aplicación',
   'While a video plays, going home or switching apps keeps it playing in a small window.': 'Mientras se reproduce un vídeo, ir a inicio o cambiar de aplicación lo mantiene en una ventana pequeña.',
   'Confirm before exiting': 'Confirmar antes de salir',

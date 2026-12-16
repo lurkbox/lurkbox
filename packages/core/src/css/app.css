@@ -508,6 +508,24 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
 /* Mini player (desktop, More → Mini player): only the video, draggable; the corner button or any controller button restores. */
 body.mini-player #chat, body.mini-player #player-overlay, body.mini-player .corner-badge, body.mini-player #raid-overlay, body.mini-player .pp-card, body.mini-player .pp-chip, body.mini-player #toasts { display: none !important; }
 body.mini-player #player-stage { -webkit-app-region: drag; }
+/* The corner window (player.dock, Back from the player): only the video, small, over the lists, which keep the input.
+   A tap or click (Y with a controller) makes it big again; its ✕ stops it. */
+:root { --dock-w: min(24rem, 34vw); --dock-bottom: 1.2rem; --dock-right: 1rem; }
+body.player-docked #player-screen {
+  inset: auto var(--dock-right) var(--dock-bottom) auto; width: var(--dock-w); height: auto; aspect-ratio: 16 / 9;
+  z-index: 25; border: 1px solid var(--border); border-radius: 0.8rem; overflow: hidden; box-shadow: 0 0.6rem 2rem var(--shadow);
+}
+body.player-docked #player-stage { margin: 0 !important; }
+body.player-docked #chat, body.player-docked #player-overlay, body.player-docked .corner-badge, body.player-docked #raid-overlay,
+body.player-docked .pp-card, body.player-docked .pp-chip, body.player-docked .twitch-chat-host, body.player-docked .play-prompt,
+body.player-docked .ticker-strip, body.player-docked #player-status, body.player-docked .seek-flash { display: none !important; }
+.dock-ui { position: absolute; inset: 0; z-index: 7; cursor: pointer; }
+.dock-close {
+  position: absolute; top: 0.35rem; right: 0.35rem; width: 2.2rem; height: 2.2rem; border: 0; border-radius: 50%;
+  background: var(--badge-bg); color: var(--badge-fg); font-size: 1.05rem; font-weight: 800; cursor: pointer;
+}
+.dock-hint { position: absolute; left: 0.5rem; bottom: 0.35rem; font-size: 0.85rem; font-weight: 800; color: var(--badge-fg); text-shadow: 0 0 0.3rem var(--overlay-from); }
+.dock-hint:empty { display: none; }
 .mini-restore { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 5; display: none; -webkit-app-region: no-drag; padding: 0.3rem 0.6rem; border-radius: 0.5rem; border: 0; background: var(--badge-bg); color: var(--badge-fg); font-weight: 800; cursor: pointer; }
 body.mini-player #player-stage:hover .mini-restore { display: block; }
 .play-prompt { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; }

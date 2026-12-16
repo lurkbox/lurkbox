@@ -12,7 +12,7 @@ const path = require('path');
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'lurkbox-pp-'));
 // No Continue watching row: when Following re-renders between focusing the live card and pressing A, the focus falls
 // back to the first card, which would be a VOD there.
-fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ videoOnlyUnfocused: false, navSounds: false, inputWhenUnfocused: true, continueWatchingOn: false }));
+fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ videoOnlyUnfocused: false, navSounds: false, inputWhenUnfocused: true, dockOnBack: false, continueWatchingOn: false }));
 Object.assign(process.env, { TZ: 'UTC', LURKBOX_DEMO: '1', LURKBOX_USER_DATA: userData, LURKBOX_DEMO_SIZE: '1280x800', LURKBOX_DEMO_PREDICTIONS: '1' });
 if (!process.argv.includes('--windowed')) process.argv.push('--windowed');
 
