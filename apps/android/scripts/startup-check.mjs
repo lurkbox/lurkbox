@@ -13,7 +13,7 @@ const [apk, shot] = process.argv.slice(2);
 if (!apk) { console.error('usage: startup-check.mjs <app.apk> [screenshot.png]'); process.exit(2); }
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const adbTry = (...args) => { const r = spawnSync('adb', args, { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; };
+const adbTry = (...args) => { const r = spawnSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return r.status === 0 ? r.stdout.trim() : ''; };
 // Errors that aren't Lurkbox's: Capacitor's own script injects the safe-area variables before the page has an
 // element to put them on (harmless: touch.css falls back to env(safe-area-inset-*)).
 const KNOWN = [/Error injecting safe area CSS/];
@@ -156,12 +156,28 @@ try {
   console.log('full screen: on and off');
 
   // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
-  adb('shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
+  const before = await evalPage('performance.timeOrigin');
+  const started = adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
   const opened = await waitFor('the channel from the notification', async () => {
     const p = await evalPage('(() => { const p = window.__lurkbox.player; return p && p.current ? { active: !!p.active, login: p.current.login || null } : null; })()');
     if (p && p.active && p.login === 'twitch') return p;
     throw new Error(JSON.stringify(p));
-  }, 30_000);
+  }, 30_000).catch(async (e) => {
+    console.log(`am start: ${started.replace(/\n/g, ' | ')}`);
+    try {
+      const now = await evalPage(`(() => { const p = window.__lurkbox && window.__lurkbox.player; return {
+        reloaded: performance.timeOrigin !== ${before}, url: location.href, body: document.body.className,
+        visible: document.visibilityState, focus: document.hasFocus(),
+        player: p ? { active: !!p.active, current: p.current, hidden: p.screen && p.screen.hidden } : null,
+        videos: document.querySelectorAll('video').length, iframes: document.querySelectorAll('iframe').length,
+        fullscreen: !!document.fullscreenElement }; })()`);
+      console.log(`page after the intent: ${JSON.stringify(now)}`);
+    } catch (e2) { console.log(`page after the intent: ${e2.message}`); }
+    try { console.log(`DevTools targets: ${JSON.stringify((await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).map((t) => `${t.type} ${t.url.slice(0, 60)}`))}`); } catch {}
+    console.log(`activity: ${adbTry('shell', 'dumpsys', 'activity', 'activities').split('\n').filter((l) => /mResumedActivity|ResumedActivity:|mFocusedApp|pinned|PIP|isInPictureInPicture/i.test(l)).map((l) => l.trim()).join(' | ')}`);
+    console.log(`open lines:\n${adbTry('logcat', '-d').split('\n').filter((l) => /\[open\]|Lurkbox|Capacitor\/Console/.test(l)).slice(-40).join('\n')}`);
+    throw e;
+  });
   console.log(`opened from a notification: ${JSON.stringify(opened)}`);
 } catch (e) {
   failed = e.message;
