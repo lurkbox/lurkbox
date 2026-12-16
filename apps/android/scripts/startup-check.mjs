@@ -91,7 +91,21 @@ try {
 
   const pid = await waitFor('the app process', () => adbTry('shell', 'pidof', APP_ID), 60_000);
   console.log(`running, pid ${pid}`);
-  const page = await waitFor('the app page', () => findPage(), 60_000);
+  // Right after boot the emulator can still update the WebView package, and that kills apps using it ("stop
+  // com.google.android.webview due to start failure"); the process may come back for a broadcast, without the
+  // activity. Not Lurkbox's fault: start the activity again.
+  let relaunched = 0;
+  const page = await waitFor('the app page', async () => {
+    try { return await findPage(); } catch (e) {
+      const top = adbTry('shell', 'dumpsys', 'activity', 'activities').split('\n').find((l) => /ResumedActivity/.test(l)) || '';
+      if (!top.includes(APP_ID) && relaunched < 3) {
+        relaunched++;
+        console.log(`Lurkbox is not in front (${top.trim() || 'nothing resumed'}): starting it again`);
+        adbTry('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`);
+      }
+      throw e;
+    }
+  }, 90_000);
   console.log(`page ${page.url}`);
 
   // Started: main.js ran up to buildRail() (the rail has entries) and a screen was drawn into #content.
@@ -179,11 +193,16 @@ try {
     throw e;
   });
   console.log(`opened from a notification: ${JSON.stringify(opened)}`);
+  // TEMP diagnostics
+  console.log(`am start: ${started.replace(/\n/g, ' | ')}`);
+  try { console.log(`DevTools targets: ${JSON.stringify((await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).map((t) => `${t.type} ${t.url.slice(0, 60)} ${t.description || ''}`))}`); } catch {}
+  console.log(`page: ${JSON.stringify(await evalPage('({ visible: document.visibilityState, focus: document.hasFocus(), w: innerWidth, h: innerHeight, body: document.body.className, videos: document.querySelectorAll("video").length })'))}`);
 } catch (e) {
   failed = e.message;
 } finally {
   if (shot) {
-    try { fs.writeFileSync(shot, execFileSync('adb', ['exec-out', 'screencap', '-p'])); console.log(`screenshot: ${shot}`); } catch {}
+    try { fs.writeFileSync(shot, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })); console.log(`screenshot: ${shot}`); } catch {}
+    try { fs.writeFileSync(shot.replace(/\.png$/, '') + '-logcat.txt', adbTry('logcat', '-d')); } catch {}
   }
   adbTry('forward', '--remove', `tcp:${PORT}`);
 }
@@ -194,7 +213,6 @@ if (failed) {
   if (errors.length) console.error(`\nWebView errors:\n${errors.join('\n')}`);
   const crash = adbTry('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:I', 'ActivityTaskManager:I', 'Lurkbox:*', 'Capacitor:*', 'Capacitor/Plugin:*', 'chromium:*');
   console.error(`\nlogcat (app, activities, crashes):\n${crash.split('\n').slice(-80).join('\n') || '(empty)'}`);
-  if (shot) { try { fs.writeFileSync(shot.replace(/\.png$/, '') + '-logcat.txt', adbTry('logcat', '-d')); } catch {} }
   process.exit(1);
 }
 console.log('\nPASS: Lurkbox started on Android');
