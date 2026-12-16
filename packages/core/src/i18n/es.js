@@ -206,4 +206,6 @@ export default {
   'History': 'Historial',
   'Controller and sounds': 'Mando y sonidos',
   '{LT}/{RT} tabs': '{LT}/{RT} pestañas',
+  'Full screen everywhere': 'Pantalla completa en toda la aplicación',
+  'Hides the status and navigation bars in the whole app; swipe from an edge to see them for a moment. The player is always full screen (its menu\'s Fullscreen brings the bars back).': 'Oculta las barras de estado y de navegación en toda la aplicación; desliza desde un borde para verlas un momento. El reproductor siempre está en pantalla completa (su opción Pantalla completa las vuelve a mostrar).',
 };

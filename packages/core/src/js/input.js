@@ -5,6 +5,7 @@
 //  - mouse (hover focuses, click activates, right-click = back, wheel scrolls),
 //  - touch (taps are clicks; mode 'touch' hides the focus ring in the touch layouts; gestures are in touch.js).
 import { onAction as soundForAction, installSounds } from './sounds.js';
+import { toggleFullscreen } from './immersive.js';
 import {
   A, B, X, Y, LB, RB, LT, RT, BACK, START, UP, DOWN, LEFT, RIGHT, DIRECTIONS, SHIFT_LEFT, SHIFT_RIGHT, HOME, END,
   padActions, padType, Repeater, Deduper, keyAction, InputMode, glyph,
@@ -115,7 +116,7 @@ export class Input {
     e.stopPropagation();
     this.mode.set('keyboard');
     if (action === 'FULLSCREEN') {
-      if (window.lurkbox && window.lurkbox.toggleFullscreen) window.lurkbox.toggleFullscreen();
+      toggleFullscreen(); // immersive.js: Android's bars, or the desktop window
       return;
     }
     this.emit(action, 'key');

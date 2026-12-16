@@ -177,6 +177,14 @@ public class LurkboxNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** { on }: full screen (the status and navigation bars hidden) or not. */
+    @PluginMethod
+    public void setImmersive(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setFullScreen(on);
+        call.resolve();
+    }
+
     /** Keep the screen on (while a video plays) or let it sleep again. */
     @PluginMethod
     public void keepScreenOn(PluginCall call) {

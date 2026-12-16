@@ -147,6 +147,14 @@ try {
   if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited');
   console.log('go-live instant: stopped with the mode');
 
+  // Full screen: the bars hide and come back, and the app stays up.
+  await evalPage('window.lurkbox.setImmersive ? window.lurkbox.setImmersive(true) : Promise.reject(new Error("no setImmersive"))');
+  await sleep(1000);
+  await evalPage('window.lurkbox.setImmersive(false)');
+  await sleep(500);
+  if (!adbTry('shell', 'pidof', APP_ID)) throw new Error('the app process exited after full screen');
+  console.log('full screen: on and off');
+
   // A tapped go-live notification while Lurkbox runs: its intent opens the channel in the player.
   adb('shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`, '-a', 'android.intent.action.VIEW', '--es', 'io.github.lurkbox.Lurkbox.OPEN_LOGIN', 'twitch', '--es', 'io.github.lurkbox.Lurkbox.OPEN_NAME', 'Twitch');
   const opened = await waitFor('the channel from the notification', async () => {

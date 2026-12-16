@@ -27,6 +27,7 @@ import { categoriesView } from './views/categories.js';
 import { searchView } from './views/search.js';
 import { dropsView } from './views/drops.js';
 import { settingsView, setSettingsTab } from './views/settings.js';
+import { installImmersive } from './immersive.js';
 import { channelView } from './views/channel.js';
 import { whispersView, whisperThreadView } from './views/whispers.js';
 import { whispers } from './whispers.js';
@@ -600,6 +601,7 @@ async function start() {
   window.addEventListener('layoutchange', (e) => { if (e.detail !== 'tv' && input.mode.mode === 'pad' && !gamepadConnected()) input.mode.set('touch'); });
   input.onRelease = (a) => { if (player.active && !hasModal()) player.release(a); };
   installMarquee();
+  installImmersive(); // Android: full screen in the player, and everywhere with the setting
   input.allowUnfocused = !!state.settings.inputWhenUnfocused;
 
   buildRail();
