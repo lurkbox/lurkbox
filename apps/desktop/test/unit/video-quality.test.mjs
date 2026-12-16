@@ -69,3 +69,12 @@ test('media decoder track summary', () => {
   assert.equal(summarizeVideoTracks('[{"codec":"h264","coded size":"1920x1080","alpha mode":"is_opaque"}]'), 'h264 1920x1080');
   assert.equal(summarizeVideoTracks('nope'), '');
 });
+
+test('default quality "Audio only": picked when the stream has it, else Auto; never picked for a video quality', async () => {
+  const { pickDefaultQuality } = await import('@lurkbox/core/src/js/hls-util.js');
+  const qs = [{ group: 'auto', name: 'Auto' }, { group: 'chunked', name: '1080p60 (Source)' }, { group: '360p30', name: '360p' }, { group: 'audio_only', name: 'Audio only' }];
+  assert.equal(pickDefaultQuality(qs, 'audio_only').group, 'audio_only');
+  assert.equal(pickDefaultQuality(qs.filter((q) => q.group !== 'audio_only'), 'audio_only'), null);
+  assert.equal(pickDefaultQuality(qs, '160p30').group, '360p30', 'the lowest video, not audio only');
+  assert.equal(pickDefaultQuality(qs, 'chunked').group, 'chunked');
+});
