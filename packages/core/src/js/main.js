@@ -632,6 +632,7 @@ async function start() {
   if (window.lurkbox.onMediaAction) {
     window.lurkbox.onMediaAction((action) => {
       if (!player.active || !player.embed) return;
+      if (action === 'stop') { nav.closePlayer(); return; } // the audio-only notification's Stop
       const paused = !!player.embed.isPaused();
       if (action === 'toggle-pause' || (action === 'pause' && !paused) || (action === 'play' && paused)) player.togglePause();
     });

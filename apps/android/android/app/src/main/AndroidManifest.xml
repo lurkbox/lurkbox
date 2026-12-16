@@ -75,6 +75,12 @@
                 android:value="Keeps one connection to Twitch's notification feed for instant go-live notifications, which the user turned on" />
         </service>
 
+        <!-- Audio only keeps playing in the background (AudioService): a media-playback foreground service. -->
+        <service
+            android:name=".AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -102,5 +108,7 @@
          checks and the connection aren't held back (Settings → Go-live notifications). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Audio only in the background (AudioService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 </manifest>

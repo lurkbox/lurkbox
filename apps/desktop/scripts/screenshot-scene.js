@@ -87,6 +87,8 @@ const SETUP = {
   'tablet-player': { touch: true, settings: { chatDefault: true }, env: { LURKBOX_DEMO_SIZE: '1280x800' } },
   // Multi-view: X on a live card → Watch with… → three more ticked in the multi-select picker → a 2x2 grid, chat on.
   multiview: { settings: { chatDefault: true } },
+  // The quality menu's Audio only: the channel's card instead of the picture, the audio playing.
+  'audio-only': {},
 };
 const TOUCH = !!SETUP[SCENE].touch;
 if (TOUCH) SETUP[SCENE].env.LURKBOX_DEMO_TOUCH = '1';
@@ -289,6 +291,19 @@ app.on('browser-window-created', (_e, win) => {
       await focusControl('quality');
       await settle();
       await shoot('player');
+    },
+    async 'audio-only'() {
+      await openFirstLive();
+      await waitFor('the Audio only quality', "(window.__lurkbox.player.embed.getQualities() || []).some((q) => q.group === 'audio_only')", 20000);
+      await js("window.__lurkbox.player.embed.setQuality('audio_only'); true");
+      await waitFor('audio only playing', "(() => { const v = document.querySelector('#player-host video'); return document.getElementById('player-stage').classList.contains('audio-only') && v && v.classList.contains('audio-only') && !v.paused && v.currentTime > 1; })()", 20000);
+      await overlay();
+      await focusControl('quality');
+      await settle();
+      await shoot('audio-only');
+      // And back to a picture.
+      await js("window.__lurkbox.player.embed.setQuality('auto'); true");
+      await waitFor('video again', "(() => { const v = document.querySelector('#player-host video'); return !document.getElementById('player-stage').classList.contains('audio-only') && v && !v.paused && v.getVideoPlaybackQuality().totalVideoFrames > 10; })()", 20000);
     },
     async 'player-prediction'() {
       await openFirstLive();
