@@ -181,7 +181,7 @@ public class LurkboxNativePlugin extends Plugin {
     @PluginMethod
     public void setImmersive(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
-        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setImmersive(on);
+        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setFullScreen(on);
         call.resolve();
     }
 

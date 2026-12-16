@@ -79,15 +79,16 @@ public class MainActivity extends BridgeActivity {
     }
 
     /** Full screen (LurkboxNative.setImmersive): the status and navigation bars hidden, shown for a moment by a swipe. */
-    private boolean immersive = false;
+    private boolean fullScreen = false;
 
-    void setImmersive(boolean on) {
-        runOnUiThread(() -> { immersive = on; applyImmersive(); });
+    /** Not setImmersive: Activity has its own (for VR). */
+    void setFullScreen(boolean on) {
+        runOnUiThread(() -> { fullScreen = on; applyImmersive(); });
     }
 
     private void applyImmersive() {
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        if (immersive) {
+        if (fullScreen) {
             c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             c.hide(WindowInsetsCompat.Type.systemBars());
         } else {
@@ -99,7 +100,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && immersive) applyImmersive();
+        if (hasFocus && fullScreen) applyImmersive();
     }
 
     /** A channel to open from a go-live notification, kept until the page asks for it (LurkboxNative.takeOpenRequest). */
