@@ -97,6 +97,45 @@ export function followsAge() {
   return c ? Date.now() - c.at : Infinity;
 }
 
+// ---- followed categories (twitch.tv's own list: public, read by the host from Twitch's web GQL by login) ----
+
+const catCache = new Map(); // login → { at, items }
+onAccountRemoved(() => catCache.clear());
+/** Can this Lurkbox list and follow categories? */
+export function categoriesAvailable() { return !!(window.lurkbox && window.lurkbox.followedCategories); }
+/**
+ * The signed-in user's followed categories [{ id, name, slug, box_art_url }], cached per account for 10 min. null when
+ * it can't tell (signed out, no host support, an error).
+ */
+export async function followedCategories({ maxAgeMs = 10 * 60 * 1000 } = {}) {
+  const login = state.auth.user && state.auth.user.login;
+  if (!login || !categoriesAvailable()) return null;
+  const c = catCache.get(login);
+  if (c && Date.now() - c.at < maxAgeMs) return c.items;
+  let r = null;
+  try { r = await window.lurkbox.followedCategories(login); } catch { r = null; }
+  if (!r || !r.ok || !Array.isArray(r.items)) return c ? c.items : null;
+  catCache.set(login, { at: Date.now(), items: r.items });
+  return r.items;
+}
+/** Does the user follow this category? true/false, or null when it can't tell. fresh: skip the cache. */
+export async function isFollowingCategory(id, { fresh = false } = {}) {
+  const items = await followedCategories(fresh ? { maxAgeMs: 0 } : undefined);
+  return items ? items.some((g) => String(g.id) === String(id)) : null;
+}
+/** After a follow/unfollow went through: the cached list changes at once (Twitch's list may lag a moment). */
+export function noteCategoryFollow(game, following) {
+  const login = state.auth.user && state.auth.user.login;
+  const c = login && catCache.get(login);
+  if (!c) return;
+  const rest = c.items.filter((g) => String(g.id) !== String(game.id));
+  c.items = following ? [{ id: String(game.id), name: game.name, slug: game.slug || '', box_art_url: game.box_art_url || '' }, ...rest] : rest;
+  catChanged.forEach((fn) => { try { fn(); } catch { /* listener */ } });
+}
+const catChanged = new Set();
+/** Called after noteCategoryFollow changed the list; returns the unsubscribe. */
+export function onCategoryFollowsChanged(fn) { catChanged.add(fn); return () => catChanged.delete(fn); }
+
 const userCache = new Map(); // id → user
 /** /users for many ids, in batches of 100, cached. */
 export async function usersByIds(ids) {

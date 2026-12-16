@@ -129,9 +129,19 @@ export function pageSource({ login, name = '', act = null, confirmed = false, wa
  * wall or the wrong channel don't. Resolves { ok, following, already?, reason? }:
  *   reason 'no-session' | 'challenge' | 'signed-out' | 'wrong-channel' | 'timeout' | 'load' | 'invalid'.
  */
-export async function runFollow({ login, name, action, confirmed = false, hasSession, openPage, log = () => {},
+export async function runFollow({ login, name, action, confirmed = false, ...rest }) {
+  if (!validLogin(login)) return { ok: false, reason: 'invalid' };
+  return runPageFollow({ ...rest, action, confirmed, key: login, url: channelUrl(login), source: (o) => pageSource({ login, name, ...o }) });
+}
+
+/**
+ * The page loop behind runFollow, for any twitch.tv page with a Follow button (a channel's, a category's): url is the
+ * page, source(opts) its page source (opts: {} for the state scan, { act, confirmed, waitMs } for the press), key the
+ * log's name.
+ */
+export async function runPageFollow({ key, url, source, action, confirmed = false, hasSession, openPage, log = () => {},
   loadTimeoutMs = 30000, readyTimeoutMs = 15000, pollMs = 500, waitMs = 8000, retries = 1, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  if (!validLogin(login) || (action !== 'follow' && action !== 'unfollow')) return { ok: false, reason: 'invalid' };
+  if (!url || (action !== 'follow' && action !== 'unfollow')) return { ok: false, reason: 'invalid' };
   if (action === 'unfollow' && confirmed !== true) return { ok: false, reason: 'invalid' };
   let session = false;
   try { session = await hasSession(); } catch { session = false; }
@@ -141,29 +151,28 @@ export async function runFollow({ login, name, action, confirmed = false, hasSes
   for (let attempt = 0; attempt <= retries; attempt++) {
     let page = null;
     try {
-      page = await openPage(channelUrl(login), loadTimeoutMs);
+      page = await openPage(url, loadTimeoutMs);
       let s = null;
       for (let t = 0; t <= readyTimeoutMs; t += pollMs) {
-        s = await page.eval(pageSource({ login, name }));
+        s = await page.eval(source({}));
         if (s && s.state !== 'loading') break;
         await sleep(pollMs);
       }
-      if (!s || s.state === 'loading') { last = 'timeout'; log(`[follow] ${login}: the page showed no follow button (attempt ${attempt + 1})`); continue; }
-      if (s.state === 'challenge' || s.state === 'signed-out' || s.state === 'wrong-channel') { log(`[follow] ${login}: ${s.state}`); return { ok: false, reason: s.state }; }
-      const r = await page.eval(pageSource({ login, name, act: action, confirmed, waitMs }));
-      if (r && r.already) { log(`[follow] ${login}: already ${want ? 'following' : 'not following'}`); return { ok: true, following: want, already: true }; }
-      if (r && r.flipped) { log(`[follow] ${login}: ${want ? 'followed' : 'unfollowed'}`); return { ok: true, following: want }; }
-      if (r && (r.state === 'challenge' || r.state === 'signed-out' || r.state === 'wrong-channel')) { log(`[follow] ${login}: ${r.state} after the click`); return { ok: false, reason: r.state }; }
+      if (!s || s.state === 'loading') { last = 'timeout'; log(`[follow] ${key}: the page showed no follow button (attempt ${attempt + 1})`); continue; }
+      if (s.state === 'challenge' || s.state === 'signed-out' || s.state === 'wrong-channel') { log(`[follow] ${key}: ${s.state}`); return { ok: false, reason: s.state }; }
+      const r = await page.eval(source({ act: action, confirmed, waitMs }));
+      if (r && r.already) { log(`[follow] ${key}: already ${want ? 'following' : 'not following'}`); return { ok: true, following: want, already: true }; }
+      if (r && r.flipped) { log(`[follow] ${key}: ${want ? 'followed' : 'unfollowed'}`); return { ok: true, following: want }; }
+      if (r && (r.state === 'challenge' || r.state === 'signed-out' || r.state === 'wrong-channel')) { log(`[follow] ${key}: ${r.state} after the click`); return { ok: false, reason: r.state }; }
       last = 'timeout';
-      log(`[follow] ${login}: the button did not flip (${(r && r.reason) || 'timeout'}, attempt ${attempt + 1})`);
+      log(`[follow] ${key}: the button did not flip (${(r && r.reason) || 'timeout'}, attempt ${attempt + 1})`);
       // Clicked but not confirmed: a retry reloads first and acts only if the page still shows the old state.
     } catch (e) {
       last = 'load';
-      log(`[follow] ${login}: ${e.message} (attempt ${attempt + 1})`);
+      log(`[follow] ${key}: ${e.message} (attempt ${attempt + 1})`);
     } finally {
       if (page) { try { page.close(); } catch { /* gone */ } }
     }
   }
   return { ok: false, reason: last };
 }
-

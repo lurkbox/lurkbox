@@ -1,10 +1,10 @@
 // Hidden twitch.tv pages in the web session (LurkboxNative page*, TwitchHiddenPages.java): one real-size WebView per
-// kind ('points', 'follow', 'drops'), off-screen, each allowed only its own twitch.tv page natively. The platform runs
+// kind ('points', 'follow', 'category', 'drops'), off-screen, each allowed only its own twitch.tv page natively. The platform runs
 // the shared sources (packages/core/src/shared/*: fixed source plus JSON-encoded data) in them and reads the answers;
 // nothing here sees a cookie.
 
 /** The default sizes (CSS px, zoom 1): the chat column as on the desktop's hidden frame; a desktop window otherwise. */
-export const PAGE_SIZES = Object.freeze({ points: { width: 340, height: 720 }, follow: { width: 1280, height: 900 }, drops: { width: 1280, height: 900 } });
+export const PAGE_SIZES = Object.freeze({ points: { width: 340, height: 720 }, follow: { width: 1280, height: 900 }, category: { width: 1280, height: 900 }, drops: { width: 1280, height: 900 } });
 
 const parse = (r) => {
   const text = r && r.json;

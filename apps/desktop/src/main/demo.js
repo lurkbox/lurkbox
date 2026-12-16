@@ -152,6 +152,9 @@ function createDemoHost(opts = {}) {
   const demoMedia = require('./demo-media');
   const media = (p) => `${MEDIA_BASE}${p}`;
   const db = data.buildDemoData({ media });
+  // Followed categories (LURKBOX_DEMO_CATEGORIES=1: three to start with; off by default so the other Following shots stay
+  // as they are). Follow/Unfollow on a category page always works.
+  const demoFollowedGames = process.env.LURKBOX_DEMO_CATEGORIES === '1' ? ['9101', '9104', '9113'] : [];
   const send = opts.send || (() => {});
   const log = opts.log || (() => {});
   const now = opts.now || (() => Date.now());
@@ -320,6 +323,18 @@ function createDemoHost(opts = {}) {
     'drops:progress': () => ({ checkedAt: null, campaigns: [] }),
     'follow:run': () => ({ ok: false, reason: 'no-session' }),
     'follow:openPage': () => false,
+    // Followed categories: Follow/Unfollow on a category page changes the list (no twitch.tv page in demo mode).
+    'categories:followed': () => ({ ok: true, items: demoFollowedGames.map((id) => db.games.find((g) => g.id === id)).filter(Boolean).map((g) => ({ ...g, slug: g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') })) }),
+    'categories:follow': (req = {}) => {
+      const id = String(req.id || '');
+      if (!db.games.some((g) => g.id === id)) return { ok: false, reason: 'invalid' };
+      if (req.action === 'unfollow' && req.confirmed !== true) return { ok: false, reason: 'invalid' };
+      const has = demoFollowedGames.includes(id);
+      if (req.action === 'follow' && !has) demoFollowedGames.unshift(id);
+      if (req.action === 'unfollow' && has) demoFollowedGames.splice(demoFollowedGames.indexOf(id), 1);
+      return { ok: true, following: req.action === 'follow', ...(has === (req.action === 'follow') ? { already: true } : {}) };
+    },
+    'categories:openPage': () => false,
     'steam-art:apply': () => ({ ok: false, error: 'not in demo mode' }),
     'steam-art:restore': () => ({ ok: false, error: 'not in demo mode' }),
     'open:ready': () => null,

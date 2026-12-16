@@ -4,6 +4,7 @@
 // aria-label and by text; another channel's button earlier in the page is never pressed; follow flips the button;
 // unfollow (confirmed) presses Twitch's dialog too; a page that ignores the click gets one retry; a captcha, a missing
 // dialog and another channel's page fail without retry; an already-followed channel is not clicked; no session is inert.
+// Categories too: the category page's own button (follow, unfollow, Twitch's dialog, already followed, a stuck page).
 //   npm run test:follow
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +12,7 @@ const { app, BrowserWindow, protocol, session } = require('electron');
 const follow = require('../../src/main/follow');
 
 const FIXTURE = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'channel-page.html'), 'utf8');
+const CATEGORY = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'category-page.html'), 'utf8');
 const fail = (m) => { console.log(`[follow-smoke] FAIL: ${m}`); app.exit(1); };
 let mode = '';
 let loads = 0;
@@ -23,6 +25,10 @@ app.whenReady().then(async () => {
     if (u.hostname === 'www.twitch.tv' && u.pathname === '/somechannel') {
       loads++;
       return new Response(FIXTURE.replace('<script>', `<script>window.MODE = ${JSON.stringify(mode)};</script><script>`), { headers: { 'content-type': 'text/html' } });
+    }
+    if (u.hostname === 'www.twitch.tv' && u.pathname === '/directory/category/music') {
+      loads++;
+      return new Response(CATEGORY.replace('<script>', `<script>window.MODE = ${JSON.stringify(mode)};</script><script>`), { headers: { 'content-type': 'text/html' } });
     }
     return new Response('', { status: 404 });
   });
@@ -64,6 +70,19 @@ app.whenReady().then(async () => {
     await T('captcha: no retry', 'challenge', 'follow', { ok: false, reason: 'challenge' }, ['follow'], 1);
     await T('no dialog: retry, then timeout', 'following,noconfirm', 'unfollow', { ok: false, reason: 'timeout' }, ['unfollow', 'unfollow'], 2);
     await T('another channel\'s header: refused', 'renamed', 'follow', { ok: false, reason: 'wrong-channel' }, [], 1);
+    // Categories: the category page's own button (follow-category.js).
+    const C = async (label, m, action, r, c, l) => {
+      mode = m;
+      loads = 0;
+      const got = { r: await follow.runCategoryFollow({ slug: 'music', action, confirmed: action === 'unfollow', hasSession: async () => true, openPage, readyTimeoutMs: 3000, pollMs: 200, waitMs: 2000 }), clicks: await clicks(), loads };
+      if (!expect(label, got, r, c, l)) throw new Error('stop');
+      lines.push(label);
+    };
+    await C('category follow', '', 'follow', { ok: true, following: true }, ['follow'], 1);
+    await C('category unfollow', 'following', 'unfollow', { ok: true, following: false }, ['unfollow'], 1);
+    await C('category unfollow + dialog', 'following,dialog', 'unfollow', { ok: true, following: false }, ['unfollow', 'confirm'], 1);
+    await C('category already followed: no click', 'following', 'follow', { ok: true, following: true, already: true }, [], 1);
+    await C('category stuck: one retry, then timeout', 'stuck', 'follow', { ok: false, reason: 'timeout' }, ['follow', 'follow'], 2);
     // No session: no page at all.
     loads = 0;
     const none = await follow.runFollow({ login: 'somechannel', action: 'follow', hasSession: async () => false, openPage });

@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>category page fixture</title>
+<!-- Modelled on www.twitch.tv/directory/category/<slug> as seen signed out (2026-12): the header's h1 is the category
+     name and its button is <button aria-label="Follow" data-a-target="game-directory-follow-button"
+     data-test-selector="follow-game-button-component">Follow</button>. Followed, this fixture labels it "Unfollow"
+     (text "Following"). window.MODE (follow.js smoke test): following, stuck (clicks ignored), dialog (Unfollow asks in
+     a dialog first). -->
+<style>
+  body { margin: 0; background: #0e0e10; color: #efeff1; font: 14px system-ui, sans-serif; }
+  button { font: inherit; padding: 6px 10px; } [role=dialog] { position: fixed; top: 30%; left: 30%; padding: 20px; background: #222; }
+</style></head>
+<body>
+<main><div><h1>Music</h1><span id="slot"></span></div></main>
+<script>
+  const M = new Set(String(window.MODE || '').split(',').filter(Boolean));
+  window.clicks = [];
+  let following = M.has('following');
+  const slot = document.getElementById('slot');
+  const render = () => {
+    slot.textContent = '';
+    const b = document.createElement('button');
+    b.setAttribute('data-a-target', 'game-directory-follow-button');
+    b.setAttribute('data-test-selector', 'follow-game-button-component');
+    b.setAttribute('aria-label', following ? 'Unfollow' : 'Follow');
+    b.textContent = following ? 'Following' : 'Follow';
+    b.addEventListener('click', () => {
+      window.clicks.push(following ? 'unfollow' : 'follow');
+      if (M.has('stuck')) return;
+      if (following && M.has('dialog')) {
+        const d = document.createElement('div');
+        d.setAttribute('role', 'dialog');
+        const c = document.createElement('button');
+        c.textContent = 'Unfollow';
+        c.addEventListener('click', () => { window.clicks.push('confirm'); d.remove(); following = false; render(); });
+        d.append('Unfollow Music?', c);
+        document.body.append(d);
+        return;
+      }
+      setTimeout(() => { following = !following; render(); }, 300);
+    });
+    slot.append(b);
+  };
+  render();
+</script>
+</body></html>

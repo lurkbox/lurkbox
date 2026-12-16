@@ -70,6 +70,7 @@ More in [docs/screenshots/](docs/screenshots/): the Undo toast after removing fr
   - **Sign in with your phone instead** (a code and QR code for twitch.tv/activate) is still offered. It leaves the player signed out, so Lurkbox then offers the TV login for the player.
   - **Add account** runs the same flow, starting signed out of twitch.tv; each account keeps its own encrypted player session.
 - **Browsing.** Followed Live is the home screen; Browse, Categories and Search are the other sections.
+- **Followed categories, synced with twitch.tv.** The categories you follow on twitch.tv show as a row on Following (Twitch's own list, so it matches the site and the phone app). A category's page has a Follow/Following button; like following a channel, Lurkbox presses Twitch's own button on the category's twitch.tv page in your twitch.tv sign-in, and Unfollow asks first.
 - **Channel pages.** X on a live card (or a long-press; on TV and tablet it asks: Channel page or "Watch with…" for multi-view), an offline follow, a search result or the player's channel icon opens the channel's page: its banner, avatar, name, follower count, the Follow heart and, when live, a LIVE card with Watch. LB/RB (or the tabs) switch between:
   - **Home:** the live stream (or the last broadcast), the next scheduled stream, recent highlights and the last 30 days' most viewed clips.
   - **Videos:** Past broadcasts, Highlights or Uploads (Helix `/videos` type), sorted with Y.

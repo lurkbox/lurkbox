@@ -813,6 +813,35 @@ function registerIpc() {
       });
     } finally { followBusy = false; }
   });
+  // Followed categories, synced with twitch.tv (follow-category.js): read from Twitch's web GQL (public, by login),
+  // followed/unfollowed on the category's own twitch.tv page in the same hidden window, one at a time.
+  appIpc.handle('categories:followed', async (_e, login) => {
+    try {
+      return { ok: true, items: await follow.fetchFollowedCategories({ fetch: (u, o) => net.fetch(u, o), login: String(login || '') }) };
+    } catch (e) { return { ok: false, reason: e.message }; }
+  });
+  const categorySlug = async (req) => (follow.validSlug(req.slug) ? req.slug : follow.fetchCategorySlug({ fetch: (u, o) => net.fetch(u, o), id: String(req.id || '') }).catch(() => null));
+  appIpc.handle('categories:follow', async (_e, req = {}) => {
+    if (followBusy) return { ok: false, reason: 'busy' };
+    followBusy = true;
+    try {
+      const slug = await categorySlug(req || {});
+      if (!slug) return { ok: false, reason: 'invalid' };
+      return await follow.runCategoryFollow({
+        slug, action: req.action, confirmed: req.confirmed === true,
+        hasSession: async () => (await playerStatus(session.defaultSession.cookies)).signedIn,
+        openPage: openFollowPage, log: appLog,
+      });
+    } finally { followBusy = false; }
+  });
+  appIpc.handle('categories:openPage', async (_e, req = {}) => {
+    const url = follow.categoryUrl(await categorySlug(req || {}));
+    if (!url) return false;
+    const w = createLoginWindow({ ...loginWindowOpts(), title: 'twitch.tv' });
+    w.loadURL(url);
+    await new Promise((resolve) => w.on('closed', resolve));
+    return true;
+  });
   // The fallback: the channel's page in the in-app twitch.tv window (TV zoom, controller navigation, B closes), so the
   // user can press Twitch's button themselves.
   appIpc.handle('follow:openPage', async (_e, login) => {

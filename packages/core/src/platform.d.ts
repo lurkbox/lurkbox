@@ -448,6 +448,18 @@ export interface LurkboxPlatform {
   followChannel?(req: { login: string; name?: string; action: 'follow' | 'unfollow'; confirmed?: boolean }): Promise<{ ok: boolean; following?: boolean; already?: boolean; reason?: string }>;
   /** Optional. Opens the channel's twitch.tv page in the in-app TV window (controller navigation, B closes); resolves when it closes. */
   openChannelPage?(login: string): Promise<boolean>;
+  /**
+   * Optional. The user's followed categories on twitch.tv (public, read by login from Twitch's web GQL), in Twitch's
+   * order: Helix's game shape plus the slug. ok: false with a reason on a network or GQL error.
+   */
+  followedCategories?(login: string): Promise<{ ok: boolean; items?: { id: string; name: string; slug: string; box_art_url: string }[]; reason?: string }>;
+  /**
+   * Optional. Like followChannel, for a category: Twitch's own Follow (or, confirmed, Unfollow) button on the
+   * category's twitch.tv page (by slug; the host looks it up from the id when it's missing). Same answers.
+   */
+  followCategory?(req: { id: string; slug?: string; name?: string; action: 'follow' | 'unfollow'; confirmed?: boolean }): Promise<{ ok: boolean; following?: boolean; already?: boolean; reason?: string }>;
+  /** Optional. Opens the category's twitch.tv page in the in-app TV window; resolves when it closes. */
+  openCategoryPage?(req: { id: string; slug?: string }): Promise<boolean>;
 
   // ---- open requests (desktop: from the Decky plugin's go-live toasts; Android: a tapped go-live notification) ----
 
