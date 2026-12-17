@@ -82,6 +82,9 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.14" date="2026-12-16">
+      <description><p>Settings has a search box that finds any setting as you type, forgiving typos.</p></description>
+    </release>
     <release version="0.3.13" date="2026-12-16">
       <description><p>Android: instant go-live notifications without the permanent connection notification (Settings → Go-live notifications → Connection notification → Hide).</p></description>
     </release>
