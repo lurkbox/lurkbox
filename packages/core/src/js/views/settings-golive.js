@@ -35,8 +35,17 @@ export function goLiveRows({ row }) {
         title: t('Speed'), items: modes, current: st.mode,
         onPick: async (mode) => { const next = await lb.goLiveSet(true, mode).catch(() => null); if (next) { draw(next); refocus('goLiveMode'); } },
       }), { dataset: { setting: 'goLiveMode' } }), st.mode === 'instant'
-        ? t('Stays connected to Twitch\'s own notification feed (the twitch.tv bell), so one comes within seconds. Android shows a quiet permanent "Watching for go-lives" notification, and it uses a little more battery.')
+        ? t('Stays connected to Twitch\'s own notification feed (the twitch.tv bell), so one comes within seconds. It uses a little more battery.')
         : t('Checks about every 5 minutes, and every 10 to 15 minutes while the phone is idle.')));
+      // Android needs a notification while the connection runs; turning its channel off hides it for good.
+      if (st.mode === 'instant' && lb.goLiveHideOngoing) {
+        rows.push(row(t('Connection notification'), st.ongoingHidden
+          ? el('div', { class: 'setting-value' }, t('Hidden'))
+          : button(t('Hide'), hideOngoing, { dataset: { setting: 'goLiveOngoing' } }),
+        st.ongoingHidden
+          ? t('Turned off in Android settings. Instant notifications still come.')
+          : t('Android shows a quiet "Watching for go-lives" notification while Lurkbox stays connected. Hide opens Android\'s settings for it: turn it off there, and instant notifications keep coming.')));
+      }
       if (lb.goLiveAllowBackground) {
         rows.push(row(t('Run in the background'), st.unrestricted
           ? el('div', { class: 'setting-value' }, t('Unrestricted'))
@@ -70,6 +79,17 @@ export function goLiveRows({ row }) {
       if (++n > 15 || !box.isConnected) { clearInterval(poll); return; }
       const next = await lb.goLiveStatus().catch(() => null);
       if (next && next.unrestricted) { clearInterval(poll); draw(next); }
+    }, 2000);
+  };
+  // The same for the connection notification's channel, turned off in Android's settings.
+  const hideOngoing = async () => {
+    const st = await lb.goLiveHideOngoing().catch(() => null);
+    if (st) draw(st);
+    let n = 0;
+    const poll = setInterval(async () => {
+      if (++n > 30 || !box.isConnected) { clearInterval(poll); return; }
+      const next = await lb.goLiveStatus().catch(() => null);
+      if (next && next.ongoingHidden) { clearInterval(poll); draw(next); }
     }, 2000);
   };
   lb.goLiveStatus().then(draw).catch(() => draw(null));

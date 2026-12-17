@@ -210,6 +210,8 @@ export interface GoLiveState {
   mode: 'check' | 'instant';
   /** Lurkbox runs unrestricted by battery saving, so background work isn't held back. */
   unrestricted: boolean;
+  /** Instant mode's connection notification is turned off in Android settings (the connection keeps running). */
+  ongoingHidden: boolean;
   muted: { id: string; login: string; name: string }[];
 }
 
@@ -476,6 +478,8 @@ export interface LurkboxPlatform {
   goLiveSet?(enabled: boolean, mode?: 'check' | 'instant'): Promise<GoLiveState>;
   /** Optional. Opens Android's dialog to let Lurkbox run unrestricted by battery saving; the state (ask again later). */
   goLiveAllowBackground?(): Promise<GoLiveState>;
+  /** Optional. Opens Android's settings for instant mode's connection notification, to turn it off; the state (ask again later). */
+  goLiveHideOngoing?(): Promise<GoLiveState>;
   /** Optional. Notifications for a channel muted from its notification again; the new state. */
   goLiveUnmute?(id: string): Promise<GoLiveState>;
 

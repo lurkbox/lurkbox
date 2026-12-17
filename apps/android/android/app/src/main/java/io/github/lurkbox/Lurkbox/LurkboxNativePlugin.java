@@ -94,6 +94,7 @@ public class LurkboxNativePlugin extends Plugin {
         r.put("muted", GoLive.muted(getContext()));
         r.put("mode", GoLive.mode(getContext()));
         r.put("unrestricted", GoLive.batteryExempt(getContext()));
+        r.put("ongoingHidden", GoLiveService.ongoingHidden(getContext()));
         return r;
     }
 
@@ -150,6 +151,16 @@ public class LurkboxNativePlugin extends Plugin {
                 try { getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { /* no settings screen */ }
             }
         }
+        call.resolve(goLiveState());
+    }
+
+    /**
+     * Opens Android's settings for the instant connection's notification channel, where turning it off hides the
+     * notification while the connection keeps running. Resolves the state right away; the page asks again later.
+     */
+    @PluginMethod
+    public void goLiveHideOngoing(PluginCall call) {
+        if (getActivity() != null) GoLiveService.openChannelSettings(getActivity());
         call.resolve(goLiveState());
     }
 
