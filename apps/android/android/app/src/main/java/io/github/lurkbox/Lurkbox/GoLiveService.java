@@ -118,16 +118,43 @@ public class GoLiveService extends Service {
     @Override
     public IBinder onBind(Intent intent) { return null; }
 
-    private android.app.Notification ongoing() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "Go-live connection", NotificationManager.IMPORTANCE_MIN);
-                ch.setDescription("Shown while Lurkbox stays connected for instant go-live notifications");
-                ch.setShowBadge(false);
-                nm.createNotificationChannel(ch);
-            }
+    /** The connection notification's channel (Android needs one for the service); turning it off hides it, the
+     * connection keeps running. */
+    static void ensureChannel(Context c) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null || nm.getNotificationChannel(CHANNEL) != null) return;
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Go-live connection", NotificationManager.IMPORTANCE_MIN);
+        ch.setDescription("Android requires it while Lurkbox stays connected for instant go-live notifications. Turn it off to hide it; the connection keeps running.");
+        ch.setShowBadge(false);
+        nm.createNotificationChannel(ch);
+    }
+
+    /** Whether the user turned the connection notification's channel off (Android settings), so it never shows. */
+    static boolean ongoingHidden(Context c) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(CHANNEL);
+        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE;
+    }
+
+    /** Opens Android's settings for the connection notification's channel, where it can be turned off. */
+    static void openChannelSettings(android.app.Activity a) {
+        ensureChannel(a);
+        Intent i = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName())
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CHANNEL)
+            : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + a.getPackageName()));
+        try { a.startActivity(i); } catch (RuntimeException e) {
+            try {
+                a.startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName()));
+            } catch (RuntimeException ignored) { /* no settings screen */ }
         }
+    }
+
+    private android.app.Notification ongoing() {
+        ensureChannel(this);
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new NotificationCompat.Builder(this, CHANNEL)
