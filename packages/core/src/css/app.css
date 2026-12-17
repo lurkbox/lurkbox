@@ -416,7 +416,7 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
 .banner { padding: 1rem 1.3rem; border-radius: var(--radius); margin-bottom: 1.2rem; font-size: 1.15rem; font-weight: 600; }
 .banner.warn { background: var(--surface); border: 0.12rem solid var(--warn); }
 .settings { display: flex; flex-direction: column; gap: 0.4rem; max-width: 60rem; }
-.golive-settings { display: contents; }
+.golive-settings, .home-row-setting { display: contents; }
 /* Settings' tab strip stays in reach while a long tab scrolls. */
 .settings-tabs { position: sticky; top: -1.6rem; z-index: 2; background: var(--bg); } /* flush with the scroller's edge, over its top padding */
 /* Settings search: every tab's matching rows, the best matching tab first. */

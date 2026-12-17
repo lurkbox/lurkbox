@@ -73,6 +73,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   hideBlockedChat: true, // Lurkbox chat leaves out messages from users you've blocked (Settings → Account)
   chatMentions: true, // Lurkbox chat highlights messages that mention you and lists them (the chat title's @ button)
   chatHighlightWords: '', // extra words that highlight a message like a mention (comma-separated)
+  homeRowOn: true, // Android TV: the Continue watching videos in Google TV's own Continue watching row too (HomeRow)
   continueWatchingOn: true, // Following → Continue watching row (positions are saved either way, for the resume prompt)
   searchHistory: Object.freeze({}), // Search → Recent searches, per account: { <user id>: [{ q, at, pick? }] } (shared/search-history.js)
   emoteRecents: Object.freeze({}), // the emote picker's Recent tab, per account: { <user id>: [names] }
@@ -92,7 +93,7 @@ export function sanitizeSettings(patch) {
   if ('clientId' in patch) out.clientId = String(patch.clientId || '').trim().replace(/[^A-Za-z0-9]/g, '');
   if ('updateNotified' in patch) out.updateNotified = /^\d{1,6}\.\d{1,6}\.\d{1,6}(-[0-9A-Za-z.-]{1,64})?$/.test(String(patch.updateNotified || '')) ? String(patch.updateNotified) : '';
   if ('defaultQuality' in patch) out.defaultQuality = String(patch.defaultQuality || 'auto');
-  for (const k of ['chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'dockOnBack', 'pipOnLeave', 'fullscreenApp', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'chatMentions', 'checkUpdates', 'showPredictions', 'strongFocus', 'reduceMotion']) {
+  for (const k of ['chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'dockOnBack', 'pipOnLeave', 'homeRowOn', 'fullscreenApp', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'chatMentions', 'checkUpdates', 'showPredictions', 'strongFocus', 'reduceMotion']) {
     if (k in patch) out[k] = !!patch[k];
   }
   if ('screenMargin' in patch) out.screenMargin = [0, 2.5, 5].includes(Number(patch.screenMargin)) && patch.screenMargin !== 'auto' ? Number(patch.screenMargin) : 0;

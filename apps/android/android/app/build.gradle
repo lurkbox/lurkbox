@@ -83,6 +83,8 @@ dependencies {
     implementation project(':capacitor-android')
     // Instant go-live notifications: the WebSocket to Twitch's notification feed (GoLiveService).
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
+    // Google TV's Continue watching row (HomeRow): Google's Engage SDK for TV.
+    implementation "com.google.android.engage:engage-tv:1.1.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

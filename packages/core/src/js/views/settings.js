@@ -60,6 +60,19 @@ export function settingsView() {
       const defaults = state.info.defaults || {};
       const rerender = () => nav.refresh();
 
+      // Google TV's Continue watching row (Android TV): filled in once the host says whether it's a TV.
+      const homeRowSetting = () => {
+        const lb = window.lurkbox;
+        if (!lb.homeRowStatus) return null;
+        const box = el('div', { class: 'setting-group home-row-setting' });
+        lb.homeRowStatus().then((st) => {
+          if (!st || !st.supported || !box.isConnected) return;
+          box.replaceChildren(row(t('Google TV home screen'), toggle('homeRowOn'), st.available
+            ? t('Your Continue watching videos also show in Google TV\'s own Continue watching row. Picking one opens it in Lurkbox where you left off.')
+            : t('Google TV doesn\'t take Lurkbox\'s videos on this TV yet: it only shows apps Google has approved. Lurkbox keeps offering them.')));
+        }).catch(() => {});
+        return box;
+      };
       const toggle = (key) => button(s[key] ? t('On') : t('Off'), async () => {
         await saveSettings({ [key]: !state.settings[key] });
         rerender();
@@ -258,6 +271,7 @@ export function settingsView() {
           row(t('Offline channels sort'), pickRow('followSort', t('Offline channels sort'), SORTS.map((x) => (x.value === 'recent' ? { ...x, label: t('{label} (default)', { label: x.label }) } : x))), t('Order of the Offline section on Following. Y there cycles it too.')),
           row(t('Refresh live lists'), pickRow('refreshInterval', t('Refresh live lists every'), [10, 15, 30, 60].map((v) => ({ value: v, label: `${v} s` })))),
           row(t('Continue watching row'), toggle('continueWatchingOn'), t('Videos you started but didn\'t finish, at the top of Following (per account). Off hides the row; the player still offers to resume.')),
+          homeRowSetting(),
           H(t('History')),
           row(t('Search history'), toggle('searchHistoryOn'), t('Remember your searches (per account) and show them when you open Search. Off stops remembering; what is already saved stays until you clear it.')),
           row(t('Clear search history'), button(t('Clear'), () => {

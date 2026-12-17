@@ -77,12 +77,31 @@ public class LurkboxNativePlugin extends Plugin {
         return true;
     }
 
-    /** A channel to open that arrived before the page listened (a tapped go-live notification): { channel, name } or {}. */
+    /**
+     * What to open that arrived before the page listened: { channel, name } (a tapped go-live notification), { video, t }
+     * (Google TV's Continue watching row) or {}.
+     */
     @PluginMethod
     public void takeOpenRequest(PluginCall call) {
         JSObject r = MainActivity.takePendingOpen();
         call.resolve(r == null ? new JSObject() : r);
     }
+
+    // ---- Google TV's Continue watching row (HomeRow.java, Engage SDK) ----
+
+    /** { supported (a TV), available (Google's service takes the row from Lurkbox) }. */
+    @PluginMethod
+    public void homeRowStatus(PluginCall call) { HomeRow.status(getContext(), call::resolve); }
+
+    /** { accountId, items: [{ id, title, channel, thumb, position, duration, at }] }: the row for that account. */
+    @PluginMethod
+    public void homeRowPublish(PluginCall call) {
+        HomeRow.publish(getContext(), call.getString("accountId", ""), call.getArray("items", new JSArray()), call::resolve);
+    }
+
+    /** { accountId? }: no row. */
+    @PluginMethod
+    public void homeRowClear(PluginCall call) { HomeRow.clear(getContext(), call.getString("accountId", null), call::resolve); }
 
     // ---- go-live notifications (GoLive.java) ----
 

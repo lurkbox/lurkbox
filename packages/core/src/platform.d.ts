@@ -201,6 +201,21 @@ export interface UpdateState {
   note: string | null;
 }
 
+/** Something to open: a channel (a go-live notification, the Decky plugin) or a video from a position in seconds (Google
+ *  TV's Continue watching row). */
+export type OpenRequest = { channel: string; name: string } | { video: string; t: number };
+
+/** One video for Google TV's Continue watching row (shared/home-row.js): seconds, and when it was watched (ms). */
+export interface HomeRowItem {
+  id: string;
+  title: string;
+  channel: string;
+  thumb: string;
+  position: number;
+  duration: number;
+  at: number;
+}
+
 /** Go-live notifications: supported (not on a TV), on or off, the system permission, and the channels muted here. */
 export interface GoLiveState {
   supported: boolean;
@@ -466,9 +481,9 @@ export interface LurkboxPlatform {
   // ---- open requests (desktop: from the Decky plugin's go-live toasts; Android: a tapped go-live notification) ----
 
   /** The page is ready for open requests; resolves one that arrived before it was ready, or null. */
-  openReady(): Promise<{ channel: string; name: string } | null>;
+  openReady(): Promise<OpenRequest | null>;
   /** Open this channel now. */
-  onOpenChannel(cb: (req: { channel: string; name: string }) => void): Unsubscribe;
+  onOpenChannel(cb: (req: OpenRequest) => void): Unsubscribe;
 
   // ---- go-live notifications (Android phones and tablets; the desktop has the Decky plugin's toasts) ----
 
@@ -482,6 +497,16 @@ export interface LurkboxPlatform {
   goLiveHideOngoing?(): Promise<GoLiveState>;
   /** Optional. Notifications for a channel muted from its notification again; the new state. */
   goLiveUnmute?(id: string): Promise<GoLiveState>;
+
+  // ---- Google TV's home screen (Android TV; Google's Engage SDK) ----
+
+  /** Optional. supported: a TV; available: Google's service takes Lurkbox's Continue watching row on this TV. */
+  homeRowStatus?(): Promise<{ supported: boolean; available: boolean }>;
+  /** Optional. The account's Continue watching videos (at most 10, newest first) for Google TV's Continue watching row;
+   *  taking one opens it (openReady / onOpenChannel get { video, t }). */
+  homeRowPublish?(accountId: string, items: HomeRowItem[]): Promise<{ ok: boolean; error?: string }>;
+  /** Optional. No row (signed out, turned off); without an account, every account's. */
+  homeRowClear?(accountId?: string | null): Promise<{ ok: boolean }>;
 
   // ---- update notifications (GitHub releases; see UpdateState) ----
 
