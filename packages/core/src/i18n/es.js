@@ -179,6 +179,8 @@ export default {
   'Check for updates': 'Buscar actualizaciones',
   'Looks for a newer Lurkbox on GitHub when it starts and once a day. No account or device details are sent.': 'Busca una versión más nueva de Lurkbox en GitHub al iniciar y una vez al día. No se envían datos de la cuenta ni del dispositivo.',
   'Updates': 'Actualizaciones',
+  'Search settings': 'Buscar en los ajustes',
+  'No settings match "{q}"': 'Ningún ajuste coincide con «{q}»',
   'Go-live notifications': 'Avisos de directo',
   'When a channel you follow with the bell on at Twitch starts streaming. Needs the TV sign-in.': 'Cuando un canal que sigues con la campana activada en Twitch empieza a transmitir. Necesita el inicio de sesión de la TV.',
   'Every few minutes (default)': 'Cada pocos minutos (predeterminado)',

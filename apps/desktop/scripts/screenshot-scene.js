@@ -68,6 +68,9 @@ const SETUP = {
   settings: {},
   // Settings → About with a newer release (the demo's GitHub, LURKBOX_DEMO_UPDATE): the toast and the Download button.
   'settings-about': { env: { LURKBOX_DEMO_UPDATE: '1' } },
+  // Settings search: fuzzy matches from every tab (typos, missing spaces); a toggle keeps the search; a tab ends it.
+  'settings-search': {},
+  'phone-settings-search': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   subscriptions: {},
   'blocked-users': { settings: { chatDefault: true } },
   theme: { settings: { theme: THEME, customTheme: CUSTOM } },
@@ -676,6 +679,39 @@ app.on('browser-window-created', (_e, win) => {
       await waitFor('settings', "!!document.querySelector('[data-view=settings] .focusable')");
       await settle();
       await shoot('settings');
+    },
+    async 'settings-search'() {
+      await following();
+      await js("window.__lurkbox.nav.openSettings('account'); true");
+      await waitFor('settings', "!!document.querySelector('.settings-search-input')");
+      const type = (q) => js(`(() => { const i = document.querySelector('.settings-search-input'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      const shown = "[...document.querySelectorAll('.settings .setting-row')].filter((r) => r.offsetParent).map((r) => r.querySelector('.setting-label').textContent)";
+      await type('sond volme'); // two typos
+      await waitFor('Sound volume found', `${shown}.some((l) => /^Sound volume/.test(l))`);
+      await type('zzqx');
+      await waitFor('the empty note', "(() => { const n = document.querySelector('.settings-empty'); return n && !n.hidden && /No settings match/.test(n.textContent); })()");
+      await type('navigaton sounds');
+      await waitFor('one tab, matching rows only', `(() => { const g = [...document.querySelectorAll('.settings-result-group')].filter((x) => !x.hidden); return g.length >= 1 && ${shown}.some((l) => /^Navigation sounds/.test(l)) && !${shown}.some((l) => /^Version/.test(l)); })()`);
+      // A toggle redraws the view: the search stays.
+      await js("document.querySelector('[data-setting=\"navSounds\"]').click(); true");
+      await waitFor('the search kept after a toggle', `document.querySelector('.settings-search-input').value === 'navigaton sounds' && ${shown}.some((l) => /^Navigation sounds/.test(l))`);
+      await type('theme');
+      await waitFor('Theme found', `${shown}.some((l) => /^Theme/.test(l))`);
+      await settle();
+      await shoot('settings-search');
+      // A tab ends the search.
+      await js("document.querySelector('.settings-tabs [data-tab=\"player\"]').click(); true");
+      await waitFor('the Player tab, search cleared', "document.querySelector('.settings').dataset.tab === 'player' && document.querySelector('.settings-search-input').value === ''");
+    },
+    async 'phone-settings-search'() {
+      await layoutIs('phone');
+      await following();
+      await js("window.__lurkbox.nav.openSettings('account'); true");
+      await waitFor('settings', "!!document.querySelector('.settings-search-input')");
+      await js("(() => { const i = document.querySelector('.settings-search-input'); i.value = 'langauge'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()");
+      await waitFor('Language found', "[...document.querySelectorAll('.settings .setting-row')].some((r) => r.offsetParent && /^Language/.test(r.querySelector('.setting-label').textContent))");
+      await settle();
+      await shoot('phone-settings-search');
     },
     async 'settings-about'() {
       await following();

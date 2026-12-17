@@ -19,6 +19,7 @@ import { hasUpdates, updateRow } from '../updates.js';
 import { goLiveRows } from './settings-golive.js';
 import { LT, RT, hint } from '../input.js';
 import { focusEl } from '../focus.js';
+import { fuzzyScore } from '../../shared/fuzzy.js';
 
 function row(label, control, help) {
   return el('div', { class: 'setting-row' },
@@ -33,6 +34,7 @@ function settingsTabs() {
 }
 const validTab = (v) => (TAB_IDS.includes(v) ? v : 'account');
 let lastTab = 'account';
+let lastQuery = ''; // Settings search, kept while the view re-renders (a toggle redraws the whole view)
 
 /** The tab Settings opens on next (nav.openSettings: Manage accounts, Settings → About). */
 export function setSettingsTab(tab) { lastTab = validTab(tab); }
@@ -298,7 +300,93 @@ export function settingsView() {
       }
       const view = this;
       let shown = null;
+
+      // ---- search: every tab's rows at once, filtered with fuzzy matching (typos, word order, missing spaces) ----
+      const searchInput = el('input', {
+        class: 'text-input focusable settings-search-input',
+        type: 'text',
+        value: lastQuery,
+        placeholder: t('Search settings'),
+        'aria-label': t('Search settings'),
+        spellcheck: 'false',
+        autocomplete: 'off',
+        enterkeyhint: 'search',
+        'data-osk': t('Search settings'),
+        'data-focus-key': 'settings-search',
+      });
+      const clearBtn = button(t('Clear'), () => { searchInput.value = ''; runSearch(); focusEl(searchInput); }, { class: 'settings-search-clear', dataset: { focusKey: 'settings-search-clear' } });
+      const emptyNote = el('p', { class: 'settings-empty' });
+      let searching = false;
+      let groups = [];
+      let observer = null;
+      let refilter = 0;
+      // Headings, and what a row says (its label and help first, then its control's text, then its section).
+      const filter = (q) => {
+        let any = false;
+        for (const g of groups) {
+          let best = 0;
+          let section = '';
+          for (const n of g.querySelectorAll('.settings-section:not(.settings-result-tab), .settings-subsection, .setting-row')) {
+            if (!n.classList.contains('setting-row')) { section = n.textContent; continue; }
+            const label = n.querySelector('.setting-label');
+            const control = n.querySelector('.setting-control');
+            const score = Math.max(
+              fuzzyScore(q, label ? label.textContent : ''),
+              0.8 * fuzzyScore(q, control ? control.textContent : ''),
+              0.6 * fuzzyScore(q, section));
+            n.classList.toggle('search-miss', !score);
+            if (score > best) best = score;
+          }
+          // Anything that isn't a row (an anchor, a note, a wrapper) shows only around a matching row.
+          for (const c of g.children) {
+            if (c.classList.contains('settings-result-tab')) continue;
+            const hit = c.matches('.setting-row') ? !c.classList.contains('search-miss') : !!c.querySelector('.setting-row:not(.search-miss)');
+            c.classList.toggle('search-hide', !hit);
+          }
+          g.hidden = !best;
+          g.style.order = String(Math.round(-best * 100)); // the best matching tab first
+          if (best) any = true;
+        }
+        emptyNote.textContent = any ? '' : t('No settings match "{q}"', { q });
+        emptyNote.hidden = any;
+      };
+      const stopSearch = () => {
+        searching = false;
+        if (observer) { observer.disconnect(); observer = null; }
+        groups = [];
+      };
+      const runSearch = () => {
+        const q = searchInput.value.trim();
+        lastQuery = q;
+        clearBtn.hidden = !q;
+        tabs.classList.toggle('searching', !!q);
+        if (!q) { if (searching) { stopSearch(); view.showTab(view.tab); } return; }
+        if (!searching) {
+          searching = true;
+          groups = settingsTabs().map((tb) => el('section', { class: 'settings-result-group', dataset: { tab: tb.value } },
+            el('h2', { class: 'section-title settings-section settings-result-tab' }, tb.label),
+            ...SECTIONS[tb.value]().filter(Boolean)));
+          for (const b of tabButtons.values()) { b.classList.remove('selected'); b.setAttribute('aria-selected', 'false'); }
+          body.dataset.tab = 'search';
+          body.replaceChildren(...groups, emptyNote);
+          // Rows that fill in later (go-live asks the host first) or redraw themselves are filtered too.
+          const MO = window.MutationObserver;
+          if (MO) {
+            observer = new MO(() => { cancelAnimationFrame(refilter); refilter = requestAnimationFrame(() => { if (searching) filter(lastQuery); }); });
+            observer.observe(body, { childList: true, subtree: true });
+          }
+        }
+        filter(q);
+      };
+      searchInput.addEventListener('input', runSearch);
+      searchInput.addEventListener('osk-done', runSearch);
+      searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); runSearch(); }
+        if (e.key === 'Escape' && searchInput.value) { e.preventDefault(); e.stopPropagation(); searchInput.value = ''; runSearch(); }
+      });
+
       view.showTab = (value, { focusTab = false } = {}) => {
+        if (searching || searchInput.value) { searchInput.value = ''; lastQuery = ''; clearBtn.hidden = true; tabs.classList.remove('searching'); stopSearch(); }
         view.tab = validTab(value);
         lastTab = view.tab;
         for (const [k, b] of tabButtons) {
@@ -318,9 +406,11 @@ export function settingsView() {
       host.append(
         el('header', { class: 'view-header' }, el('h1', {}, t('Settings')), hint(t('{LT}/{RT} tabs'), 'hint settings-hint')),
         banner || '',
+        el('div', { class: 'settings-search' }, searchInput, clearBtn),
         tabs,
         body);
       view.showTab(view.tab);
+      if (lastQuery) { searchInput.value = lastQuery; runSearch(); } else clearBtn.hidden = true;
     },
   };
 }
