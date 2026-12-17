@@ -474,6 +474,36 @@ test('go-live: the members, checked state, set and unmute', async () => {
   assert.deepEqual(native.calls2, [['set', true, undefined], ['set', true, 'instant'], ['set', true, undefined], ['allow'], ['unmute', '7'], ['hide']]);
 });
 
+test('Google TV home row: status, publish and clear go to the native side; a video open request', async () => {
+  const calls = [];
+  let pending = { video: '123', t: 600 };
+  const native = {
+    ...mockNative(),
+    homeRowStatus: async () => ({ supported: 1, available: 0 }),
+    homeRowPublish: async (req) => { calls.push(['publish', req]); return { ok: false, error: 'not allowed' }; },
+    homeRowClear: async (req) => { calls.push(['clear', req]); return { ok: true }; },
+    takeOpenRequest: async () => { const r = pending || {}; pending = null; return r; },
+  };
+  const platform = createPlatform({ fetch: makeNativeFetch(mockHttp([])), prefs: mockPrefs(), app: mockApp(), native, qrSvg: () => '', version: '1.0.0', setInterval: () => 0 });
+  assert.deepEqual(await platform.homeRowStatus(), { supported: true, available: false });
+  const items = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1) }));
+  assert.deepEqual(await platform.homeRowPublish(42, items), { ok: false, error: 'not allowed' });
+  assert.deepEqual(await platform.homeRowClear('42'), { ok: true });
+  assert.deepEqual(await platform.homeRowClear(null), { ok: true });
+  assert.equal(calls[0][1].accountId, '42');
+  assert.equal(calls[0][1].items.length, 10, 'at most 10');
+  assert.deepEqual(calls.slice(1), [['clear', { accountId: '42' }], ['clear', {}]]);
+  assert.deepEqual(await platform.openReady(), { video: '123', t: 600 });
+  pending = { video: '12ab', t: 5 };
+  assert.equal(await platform.openReady(), null, 'a bad id is dropped');
+});
+
+test('Google TV home row: left out without the native side', () => {
+  const { platform } = setup();
+  assert.equal(platform.homeRowPublish, undefined);
+  assert.equal(platform.homeRowStatus, undefined);
+});
+
 test('go-live: left out without the native side; a bad native answer reads as off', async () => {
   const { platform } = setup();
   assert.equal(platform.goLiveStatus, undefined);

@@ -42,6 +42,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- A video from Google TV's Continue watching row (HomeRow.java): lurkbox://video/<id>?t=<seconds>. Not
+                 BROWSABLE: web pages can't open it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="lurkbox" android:host="video" />
+            </intent-filter>
 
         </activity>
 
@@ -111,4 +118,6 @@
     <!-- Audio only in the background (AudioService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Google TV's Continue watching row (HomeRow.java, Engage SDK). -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
 </manifest>
