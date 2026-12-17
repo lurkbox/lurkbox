@@ -419,6 +419,19 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
 .golive-settings { display: contents; }
 /* Settings' tab strip stays in reach while a long tab scrolls. */
 .settings-tabs { position: sticky; top: -1.6rem; z-index: 2; background: var(--bg); } /* flush with the scroller's edge, over its top padding */
+/* Settings search: every tab's matching rows, the best matching tab first. */
+.settings-search { display: flex; gap: 0.6rem; align-items: center; max-width: 60rem; margin-bottom: 0.8rem; }
+.settings-search-input { flex: 1; min-width: 0; }
+.settings-search-clear[hidden] { display: none; }
+.settings-tabs.searching .channel-tab { opacity: 0.6; }
+.settings-result-group { display: flex; flex-direction: column; gap: 0.4rem; }
+.settings-result-group[hidden] { display: none; }
+.settings-result-group + .settings-result-group .settings-result-tab { margin-top: 1rem; }
+.settings-result-tab { color: var(--accent); }
+.settings[data-tab="search"] .settings-section:not(.settings-result-tab), .settings[data-tab="search"] .settings-subsection,
+.setting-row.search-miss, .settings[data-tab="search"] .search-hide { display: none !important; }
+.settings-empty { color: var(--fg-dim); font-size: 1.15rem; }
+.settings-empty[hidden] { display: none; }
 .setting-row { display: flex; align-items: center; gap: 1.5rem; padding: 0.9rem 1.1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .settings-section { margin: 1.4rem 0 0.4rem; color: var(--fg-dim); }
 .settings-section:first-child { margin-top: 0; }
