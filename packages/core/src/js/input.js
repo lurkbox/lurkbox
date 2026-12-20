@@ -207,6 +207,7 @@ export class Input {
     });
     window.addEventListener('mousemove', (e) => {
       if (touchedRecently()) return;
+      if (lastX < 0) { lastX = e.screenX; lastY = e.screenY; return; } // initial pointer position (e.g. Gamescope centre)
       if (e.screenX === lastX && e.screenY === lastY) return; // synthetic move after scroll/layout
       lastX = e.screenX;
       lastY = e.screenY;
@@ -216,7 +217,7 @@ export class Input {
     document.addEventListener('mouseover', (e) => {
       if (this.mode.mode !== 'mouse') return;
       const f = e.target.closest && e.target.closest('.focusable');
-      if (f && document.activeElement !== f && !(document.activeElement && document.activeElement.tagName === 'INPUT' && f.tagName !== 'INPUT')) {
+      if (f && !f.closest('[aria-busy="true"]') && document.activeElement !== f && !(document.activeElement && document.activeElement.tagName === 'INPUT' && f.tagName !== 'INPUT')) {
         f.focus({ preventScroll: true });
       }
     });
