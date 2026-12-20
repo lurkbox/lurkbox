@@ -52,6 +52,7 @@ export function followingView() {
     destroy() {
       if (poller) { poller.stop(); this.nav && this.nav.unregisterPoller(poller); }
       if (this.offCats) this.offCats();
+      if (this.finishInitial) this.finishInitial();
     },
     onPlayerClosed() { if (this.refreshCw) this.refreshCw(); },
     onAction(action) {
@@ -192,7 +193,7 @@ export function followingView() {
       this.inCw = () => cwGridEl.contains(document.activeElement);
       const cachedCw = lastCw && lastCw.account === state.auth.active ? lastCw : null;
       if (cachedCw) paintCw(cachedCw.items);
-      refreshCw();
+      const initialCw = refreshCw();
 
       const cats = new KeyedGrid(catGridEl, { key: (g) => g.id, render: (g) => gameCard(g, (x) => nav.push(categoryStreamsView(x))) });
       const paintCats = (items) => {
@@ -204,7 +205,17 @@ export function followingView() {
       };
       const loadCats = () => followedCategories().then((items) => { if (host.isConnected) paintCats(items); }).catch(() => {});
       this.offCats = onCategoryFollowsChanged(loadCats);
-      loadCats();
+      const initialCats = loadCats();
+
+      // Hold initial focus until every section has finished its first load so a fast Categories
+      // row does not take the cursor before Continue watching or Live paint above it.
+      let finishChannels = null;
+      if (!cached) {
+        host.setAttribute('aria-busy', 'true');
+        const channels = new Promise((resolve) => { finishChannels = resolve; });
+        Promise.allSettled([initialCw, initialCats, channels]).then(() => { host.removeAttribute('aria-busy'); });
+      }
+      this.finishInitial = () => { if (finishChannels) { finishChannels(); finishChannels = null; } };
 
       let focusTimer = null;
       const onTileFocus = (f) => {
@@ -261,14 +272,18 @@ export function followingView() {
         liveEmpty.hidden = liveList.length > 0;
         paintOffline(mergeFollows(follows, liveList).offline);
         checkSubBadges();
-        refreshCw(); // also after the player: a finished VOD drops off, a new one comes in
+        if (finishChannels) { finishChannels(); finishChannels = null; }
+        else refreshCw(); // also after the player: a finished VOD drops off, a new one comes in
       };
       let first = true;
       poller = new Poller({
         intervalMs: (Number(state.settings.refreshInterval) || 15) * 1000,
         canRun: () => nav.canPoll(),
         isBusy: () => nav.isNavigating(),
-        onStatus: (s) => { status.textContent = s === 'offline' ? 'Offline, retrying…' : s === 'ratelimited' ? 'Rate limited, waiting…' : ''; },
+        onStatus: (s) => {
+          if (s !== 'ok' && finishChannels) { finishChannels(); finishChannels = null; }
+          status.textContent = s === 'offline' ? 'Offline, retrying…' : s === 'ratelimited' ? 'Rate limited, waiting…' : '';
+        },
         load: async () => {
           // follows: at most every 10 min, or when entering if older than 2 min
           const maxAge = first ? 2 * 60 * 1000 : 10 * 60 * 1000;
