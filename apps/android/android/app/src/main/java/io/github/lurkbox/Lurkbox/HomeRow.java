@@ -67,7 +67,7 @@ final class HomeRow {
     }
 
     /**
-     * Publishes the row for an account: items [{ id, title, channel, thumb, position (s), duration (s), at (ms) }],
+     * Publishes the row for an account: items [{ id, title, channel, thumb, position (s), duration (s), at (ms), created (ms) }],
      * checked again here (the page already validated them). An empty list deletes the cluster.
      */
     static void publish(Context c, String accountId, JSArray items, Done done) {
@@ -129,6 +129,7 @@ final class HomeRow {
         long position = it.optLong("position", -1);
         long duration = it.optLong("duration", -1);
         long at = it.optLong("at", 0);
+        long created = it.optLong("created", at);
         if (!id.matches(ID_RE) || title.isEmpty() || !thumb.startsWith("https://") || duration <= 0 || position < 0 || position >= duration || at <= 0) return null;
         Uri play = Uri.parse("lurkbox://video/" + id + "?t=" + position);
         VideoClipEntity.Builder b = new VideoClipEntity.Builder()
@@ -140,7 +141,8 @@ final class HomeRow {
             .addPosterImage(new Image.Builder().setImageUri(Uri.parse(thumb)).setImageWidthInPixel(640).setImageHeightInPixel(360).build())
             .setDurationMillis(duration * 1000L)
             .setLastPlayBackPositionTimeMillis(position * 1000L)
-            .setLastEngagementTimeMillis(at);
+            .setLastEngagementTimeMillis(at)
+            .setCreatedTimeEpochMillis(created > 0 && created <= at ? created : at);
         String channel = it.optString("channel", "").trim();
         if (!channel.isEmpty()) b.setCreator(channel.length() > 60 ? channel.substring(0, 60) : channel);
         try { return b.build(); } catch (RuntimeException e) { Log.w(TAG, "[home-row] skipped video " + id + ": " + e.getMessage()); return null; }

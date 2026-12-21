@@ -18,7 +18,10 @@ test('homeRowThumb: the template at 640x360, https only, the placeholder otherwi
 
 test('homeRowItems: whole seconds, the channel, at most 10, bad ones left out', () => {
   const items = homeRowItems([row('1'), row('2')]);
-  assert.deepEqual(items[0], { id: '1', title: 'Video 1', channel: 'Foxy', thumb: 'https://static-cdn.jtvnw.net/cf_vods/x/thumb/thumb0-640x360.jpg', position: 600, duration: 3600, at: 1797460000001 });
+  assert.deepEqual(items[0], { id: '1', title: 'Video 1', channel: 'Foxy', thumb: 'https://static-cdn.jtvnw.net/cf_vods/x/thumb/thumb0-640x360.jpg', position: 600, duration: 3600, at: 1797460000001, created: 1797460000001 });
+  const dated = row('7');
+  dated.video.created_at = '2026-12-15T20:00:00Z';
+  assert.equal(homeRowItems([dated])[0].created, Date.parse('2026-12-15T20:00:00Z'), "Twitch's date");
   assert.equal(homeRowItems(Array.from({ length: 15 }, (_, i) => row(String(i + 1)))).length, 10);
   assert.deepEqual(homeRowItems([
     row('x'), row('3', { video: { title: '' } }), row('4', { position: 4000 }), row('5', { duration: 0 }), row('6', { at: 0 }), null,

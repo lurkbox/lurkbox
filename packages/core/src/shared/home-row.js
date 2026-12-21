@@ -14,7 +14,8 @@ export function homeRowThumb(url) {
 
 /**
  * The host's items from loadContinueWatching()'s ({ id, position, duration, at, video }): the newest first, at most 10,
- * [{ id, title, channel, thumb, position, duration, at }] with whole seconds. Videos without a title are left out.
+ * [{ id, title, channel, thumb, position, duration, at, created }] with whole seconds (created: when the broadcast was,
+ * in ms; Google requires it, so when Twitch's date is unknown it is the last watch). Videos without a title are left out.
  */
 export function homeRowItems(rows) {
   const out = [];
@@ -27,7 +28,8 @@ export function homeRowItems(rows) {
     const position = Math.floor(Number(r && r.position));
     const at = Number(r && r.at);
     if (!DIGITS.test(id) || !title || !(duration > 0) || !(position >= 0) || position >= duration || !(at > 0)) continue;
-    out.push({ id, title, channel: String(v.user_name || v.user_login || '').slice(0, 60), thumb: homeRowThumb(v.thumbnail_url), position, duration, at });
+    const created = Date.parse(v.created_at || v.published_at || '');
+    out.push({ id, title, channel: String(v.user_name || v.user_login || '').slice(0, 60), thumb: homeRowThumb(v.thumbnail_url), position, duration, at, created: created > 0 && created <= at ? created : at });
   }
   return out;
 }

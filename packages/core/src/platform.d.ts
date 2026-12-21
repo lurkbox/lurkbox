@@ -136,6 +136,8 @@ export interface ResumeEntry extends ResumeMeta {
   position: number;
   duration: number | null;
   at: number;
+  /** When the broadcast was (ms); the last watch when unknown. */
+  created: number;
 }
 
 /** A whisper conversation kept on the device (see ./shared/whispers.js; at most 50 threads of 200 messages). */
