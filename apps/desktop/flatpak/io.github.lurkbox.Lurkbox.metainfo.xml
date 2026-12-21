@@ -82,6 +82,9 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.15" date="2026-12-21">
+      <description><p>Android TV: Continue watching videos are offered to Google TV's own Continue watching row (Google's Engage SDK; Google TV shows it once Lurkbox is approved).</p></description>
+    </release>
     <release version="0.3.14" date="2026-12-16">
       <description><p>Settings has a search box that finds any setting as you type, forgiving typos.</p></description>
     </release>
