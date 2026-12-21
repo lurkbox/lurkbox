@@ -328,6 +328,16 @@ app.on('browser-window-created', (_e, win) => {
       await waitFor('the full player again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked') && window.__lurkbox.player.active");
       await press('B');
       await waitFor('the corner window again', "document.body.classList.contains('player-docked')");
+      // A again on the same channel (focus went back to its tile): big again, the same playback, no reload.
+      await js("window.__shotPlaying = { video: document.querySelector('#player-host video'), embed: window.__lurkbox.player.embed, t: document.querySelector('#player-host video').currentTime }; true");
+      await press('A');
+      await waitFor('the same stream big again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked')");
+      await sleep(1500);
+      const same = await js("(() => { const p = window.__shotPlaying, v = document.querySelector('#player-host video'); return v === p.video && window.__lurkbox.player.embed === p.embed && v.currentTime > p.t && !v.paused; })()");
+      if (!same) throw new Error('opening the docked channel again restarted it');
+      console.log('[shot] same channel from the corner: kept playing');
+      await press('B');
+      await waitFor('the corner window a third time', "document.body.classList.contains('player-docked')");
       await js("document.querySelector('.dock-close').click(); true");
       await waitFor('the player closed', "!window.__lurkbox.player.active && !document.body.classList.contains('player-docked')");
     },
