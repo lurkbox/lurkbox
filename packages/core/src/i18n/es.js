@@ -220,4 +220,10 @@ export default {
   '{LT}/{RT} tabs': '{LT}/{RT} pestañas',
   'Full screen everywhere': 'Pantalla completa en toda la aplicación',
   'Hides the status and navigation bars in the whole app; swipe from an edge to see them for a moment. The player is always full screen (its menu\'s Fullscreen brings the bars back).': 'Oculta las barras de estado y de navegación en toda la aplicación; desliza desde un borde para verlas un momento. El reproductor siempre está en pantalla completa (su opción Pantalla completa las vuelve a mostrar).',
+  'Watch the last broadcast': 'Ver la última emisión',
+  'Stay here': 'Quedarse aquí',
+  '{name} is offline': '{name} no está en directo',
+  'Live now': 'En directo ahora',
+  'The stream ended': 'La emisión terminó',
+  '{A} watch · {B} stay here': '{A} ver · {B} quedarse aquí',
 };
