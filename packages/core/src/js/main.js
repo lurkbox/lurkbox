@@ -192,18 +192,34 @@ const nav = {
   },
 
   playStream(s, list) {
+    if (nav.bigAgainIfDocked('live', s.user_login)) return;
     nav.openPlayer(() => player.openLive({ login: s.user_login, name: s.user_name, userId: s.user_id, stream: s }, list));
   },
   playChannel({ login, name, userId }) {
+    if (nav.bigAgainIfDocked('live', login)) return;
     nav.openPlayer(() => player.openLive({ login, name, userId }, []));
   },
   /** opts.startAt: seconds into the video (a clip's "Watch from here"); no resume question then. */
   playVideo(v, opts = {}) {
+    if (!opts.startAt && nav.bigAgainIfDocked('video', v.id)) return;
     nav.openPlayer(() => player.openVideo(v, opts));
   },
   /** A clip; list: the clips around it (next/previous, autoplay); channel: { login, name } of the broadcaster. */
   playClip(clip, list = [], channel = {}) {
+    if (nav.bigAgainIfDocked('clip', clip.id)) return;
     nav.openPlayer(() => player.openClip(clip, list, channel));
+  },
+  /**
+   * Opening what the corner window already plays (the same channel, video or clip): it gets big again and keeps
+   * playing instead of loading again from the start. True when that happened.
+   */
+  bigAgainIfDocked(kind, id) {
+    const c = player.active && player.docked ? player.current : null;
+    if (!c || c.kind !== kind || id == null) return false;
+    const cur = kind === 'live' ? c.login : kind === 'video' ? c.videoId : c.clip && c.clip.id;
+    if (cur == null || String(cur).toLowerCase() !== String(id).toLowerCase()) return false;
+    nav.undockPlayer();
+    return true;
   },
   openPlayer(start) {
     if (!playerInFront()) playerReturnFocus = document.activeElement;
@@ -720,7 +736,7 @@ async function start() {
     }
     if (!r || !r.channel) return;
     console.info(`[open] ${r.channel}`);
-    if (player.active && player.current && player.current.kind === 'live' && player.current.login === r.channel) { if (player.docked) nav.undockPlayer(); return; }
+    if (player.active && player.current && player.current.kind === 'live' && player.current.login === r.channel) { nav.bigAgainIfDocked('live', r.channel); return; }
     nav.playChannel({ login: r.channel, name: r.name || r.channel });
   };
   window.lurkbox.onOpenChannel(openRequested);
