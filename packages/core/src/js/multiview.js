@@ -209,6 +209,15 @@ export class MultiView {
 
   current() { return this.tiles[this.active] ? this.tiles[this.active].ch : null; }
 
+  mediaAction(action) {
+    const engines = this.tiles.map((t) => t.engine).filter(Boolean);
+    const play = action === 'play' || (action === 'toggle-pause' && engines.every((e) => e.isPaused()));
+    for (const e of engines) {
+      if (!play) e.pause();
+      else if (e.isPaused()) e.resume();
+    }
+  }
+
   addTileNode(ch) {
     const host = el('div', { class: 'mv-video' });
     const err = el('div', { class: 'mv-error', hidden: true });

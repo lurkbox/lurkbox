@@ -254,9 +254,10 @@ export interface LurkboxPlatform {
   setWindowIcon?(pngDataUrl: string): Promise<boolean>;
   /** Window focus changes (true = focused). Drives "video only while unfocused" and the background quality cap. */
   onWindowFocus(cb: (focused: boolean) => void): Unsubscribe;
-  /** Optional. Media buttons from the host for the open player: 'toggle-pause' (the picture-in-picture window's button),
-   *  'pause' (that window was closed), 'play'. Android; the desktop never sends any. */
-  onMediaAction?(cb: (action: 'toggle-pause' | 'pause' | 'play' | string) => void): Unsubscribe;
+  /** Optional. Media buttons from the host for the open player. Android: 'toggle-pause' (the picture-in-picture window's
+   *  button), 'pause' (that window was closed), 'play', 'stop' (the audio-only notification). Desktop: 'play', 'pause' and
+   *  'stop' from media keys and the system's media controls. */
+  onMediaAction?(cb: (action: 'toggle-pause' | 'pause' | 'play' | 'stop' | string) => void): Unsubscribe;
   /** Optional, Desktop. Gamepads read outside the Gamepad API (Linux joydev), merged into input handling. */
   onJoydevPad?(cb: (pad: HostPad) => void): Unsubscribe;
   /** Optional. Append a line to the host's log (desktop: userData/lurkbox.log). Must never throw into the caller. */

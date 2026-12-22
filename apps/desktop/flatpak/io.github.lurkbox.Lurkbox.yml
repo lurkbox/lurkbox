@@ -27,6 +27,7 @@ finish-args:
   # binds an xdg-config/<dir> grant over the app's own ~/.var/app/<id>/config/<dir>, which would make userData read-only.
   - --filesystem=~/.config/Lurkbox:ro
   - --filesystem=~/.local/share/Steam/userdata        # Steam library art: shortcuts.vdf and config/grid/ (opt-in setting)
+  - --own-name=org.mpris.MediaPlayer2.chromium.*
   - --env=ELECTRON_TRASH=gio
 modules:
   - name: lurkbox

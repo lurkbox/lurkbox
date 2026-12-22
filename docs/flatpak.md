@@ -59,6 +59,7 @@ With `org.flatpak.Builder`, run it as `flatpak run --env=FLATPAK_USER_DIR=$HOME/
 | `--device=all` | Gamepads. This covers the GPU (`dri`) too. |
 | `--filesystem=~/.config/Lurkbox:ro` | A one-time import of the AppImage's profile. |
 | `--filesystem=~/.local/share/Steam/userdata` | Steam library art: reads `shortcuts.vdf` and writes `config/grid/`. |
+| `--own-name=org.mpris.MediaPlayer2.chromium.*` | Media controls (MPRIS). Chromium names its player `chromium.instance<pid>`, which Flatpak's default permission for the app's own id doesn't cover. |
 
 - **Profile.** In the Flatpak, userData is `~/.var/app/io.github.lurkbox.Lurkbox/config/Lurkbox/`, not `~/.config/Lurkbox/`. On the first start with an empty profile, `flatpak-import.js` copies the AppImage's `~/.config/Lurkbox/` (sign-ins, settings, resume positions, cookie jars; not caches, logs or locks) and writes `.flatpak-import.json` so it never runs again. After that the two profiles are separate. `LURKBOX_FLATPAK_IMPORT=0` skips the import. The grant is the home path `~/.config/Lurkbox:ro`, not `xdg-config/Lurkbox:ro`, because Flatpak also binds an `xdg-config/<dir>` grant over the app's own `config/<dir>`, which made userData read-only (tested).
 - **Gamepads.** The Gamepad API and the joydev reader both work: with `--device=all` the sandbox can read `/dev/input/js*` and `/sys/class/input/js*/device/name` (tested on a laptop). As on the host, the device nodes must be readable by the user (`input` group or the seat's ACL).

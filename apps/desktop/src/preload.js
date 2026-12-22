@@ -77,8 +77,12 @@ contextBridge.exposeInMainWorld('lurkbox', {
   emoteIndexSet: (index) => ipcRenderer.invoke('emote-index:set', index),
   onWindowFocus: on('window:focus'),
   onJoydevPad: on('joydev:pad'),
-  // Android's picture-in-picture buttons; the desktop has none (a media-key hookup could use it later).
-  onMediaAction: () => () => {},
+  // Media keys and the system's media controls (MPRIS on Linux), through Chromium's media session.
+  onMediaAction: (cb) => {
+    const actions = ['play', 'pause', 'stop'];
+    for (const a of actions) navigator.mediaSession.setActionHandler(a, () => cb(a));
+    return () => { for (const a of actions) navigator.mediaSession.setActionHandler(a, null); };
+  },
   // Steam library art: Linux only (it edits Steam's files under ~/.steam).
   steamArtApply: process.platform === 'linux' ? (pngs) => ipcRenderer.invoke('steam-art:apply', pngs) : undefined,
   steamArtRestore: process.platform === 'linux' ? () => ipcRenderer.invoke('steam-art:restore') : undefined,
