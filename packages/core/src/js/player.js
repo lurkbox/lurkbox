@@ -119,6 +119,7 @@ export class Player {
     this.overlay = document.getElementById('player-overlay');
     this.raidEl = document.getElementById('raid-overlay');
     this.endedEl = document.getElementById('ended-overlay');
+    this.offlineCur = null; // this.current when the player reported it offline (isOffline)
     this.ended = null; // the "stream ended" card: { cur, timer, shown }
     this.statusEl = document.getElementById('player-status');
     this.chatPanel = document.getElementById('chat');
@@ -599,9 +600,16 @@ export class Player {
       this.embed.addEventListener(P.PAUSE, () => this.onPaused());
       this.embed.addEventListener(P.OFFLINE, () => {
         if (this.current && this.current.kind === 'live' && !this.raid.active) this.setStatus(`${this.current.name} is offline`);
+        this.offlineCur = this.current; // nothing to play: no "Press A to play", which would take the focus from the ended card
+        this.hidePlayPrompt();
         this.scheduleEnded();
       });
-      this.embed.addEventListener(P.ONLINE, () => { this.setStatus(''); this.clearEnded(); });
+      this.embed.addEventListener(P.ONLINE, () => {
+        this.setStatus('');
+        this.clearEnded();
+        if (this.isOffline() && !this.playingSeen) { this.offlineCur = null; this.armPlayWatchdog(); }
+        this.offlineCur = null;
+      });
       this.embed.addEventListener(P.ENDED, () => {
         if (this.current && this.current.kind === 'live' && this.rewind) { this.goLive('caught up'); return; }
         if (this.current && this.current.kind === 'live') { this.scheduleEnded(); return; } // the broadcast's last segment
@@ -769,14 +777,14 @@ export class Player {
     clearTimeout(this.earlyTimer1);
     clearTimeout(this.earlyTimer2);
     const early = async (label) => {
-      if (!this.active || this.playingSeen) return;
+      if (!this.active || this.playingSeen || this.isOffline()) return;
       const clicked = await window.lurkbox.dismissPlayerGate({ play: true });
       if (clicked) { this.lastStall = `autoplay refused, clicked ${clicked}`; plog(`${label}: clicked ${clicked}`); }
     };
     this.earlyTimer1 = setTimeout(() => early('1.5 s check'), 1500);
     this.earlyTimer2 = setTimeout(() => early('4 s check'), 4000);
     this.playTimer = setTimeout(async () => {
-      if (!this.active || this.playingSeen) return;
+      if (!this.active || this.playingSeen || this.isOffline()) return;
       const clicked = await window.lurkbox.dismissPlayerGate({ play: true });
       const reason = clicked ? `gate (${clicked})` : (this.lastStall || 'no PLAYING event');
       plog(`no playback after 8 s: ${reason}; paused=${this.safe(() => this.embed.isPaused())} muted=${this.safe(() => this.embed.getMuted())}`);
@@ -787,7 +795,11 @@ export class Player {
 
   safe(fn) { try { return fn(); } catch { return '?'; } }
 
+  /** The player said this channel is offline, and it hasn't come back since. */
+  isOffline() { return !!this.offlineCur && this.offlineCur === this.current; }
+
   showPlayPrompt() {
+    if (this.isOffline()) return;
     this.playPrompt.hidden = false;
     // Not while you type a message or use a pop-over: the prompt waits for A outside them.
     const a = document.activeElement;
@@ -848,6 +860,7 @@ export class Player {
     // The Twitch player's <video> is in its own frame: hosts that watch playback (Android's picture-in-picture and
     // keep-screen-on) read this class too.
     document.body.classList.add('player-playing');
+    this.offlineCur = null; // it plays after all
     if (this.vodTimeline && this.current && this.current.kind === 'video') { vlog(this.vodTimeline.finish('PLAYING', this.embed && !this.embed.isDirect ? 'Twitch player' : '')); this.vodTimeline = null; }
     if (!this.playingSeen) {
       plog(`PLAYING after ${Math.round(performance.now() - (this.loadedAt || 0))} ms`);
