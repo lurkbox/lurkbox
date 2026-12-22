@@ -16,6 +16,7 @@ import { categoryStreamsView } from './categories.js';
 // Last data shown, per account, so coming back to Following paints instantly instead of flashing "Loading…".
 let lastShown = null;
 let lastCw = null;
+const INITIAL_FOCUS_CAP_MS = 3000;
 onAccountRemoved(() => { lastShown = null; lastCw = null; });
 
 export function welcome(nav) {
@@ -210,12 +211,45 @@ export function followingView() {
       // Hold initial focus until every section has finished its first load so a fast Categories
       // row does not take the cursor before Continue watching or Live paint above it.
       let finishChannels = null;
+      let capTimer = null;
+      let cappedBeforeChannels = false;
+      let userMoved = false;
+      const onHostFocus = (e) => {
+        if (!cappedBeforeChannels) return;
+        if (e.target !== catGridEl.querySelector('.focusable')) userMoved = true;
+      };
+      const stopCapTracking = () => {
+        cappedBeforeChannels = false;
+        host.removeEventListener('focusin', onHostFocus);
+        host.removeEventListener('lurkbox-focus', onHostFocus);
+      };
       if (!cached) {
         host.setAttribute('aria-busy', 'true');
         const channels = new Promise((resolve) => { finishChannels = resolve; });
-        Promise.allSettled([initialCw, initialCats, channels]).then(() => { host.removeAttribute('aria-busy'); });
+        const settled = Promise.allSettled([initialCw, initialCats, channels]);
+        const cap = new Promise((resolve) => {
+          capTimer = setTimeout(() => {
+            capTimer = null;
+            if (finishChannels) {
+              cappedBeforeChannels = true;
+              host.addEventListener('focusin', onHostFocus);
+              host.addEventListener('lurkbox-focus', onHostFocus);
+            }
+            resolve();
+          }, INITIAL_FOCUS_CAP_MS);
+        });
+        Promise.race([settled, cap]).then(() => {
+          clearTimeout(capTimer);
+          capTimer = null;
+          host.removeAttribute('aria-busy');
+        });
       }
-      this.finishInitial = () => { if (finishChannels) { finishChannels(); finishChannels = null; } };
+      this.finishInitial = () => {
+        clearTimeout(capTimer);
+        capTimer = null;
+        stopCapTracking();
+        if (finishChannels) { finishChannels(); finishChannels = null; }
+      };
 
       let focusTimer = null;
       const onTileFocus = (f) => {
@@ -262,6 +296,9 @@ export function followingView() {
       this.cycleSort = () => (offGridEl.contains(document.activeElement) ? cycleOffline() : liveSort.cycle());
 
       const applyResult = (r) => {
+        const firstCat = cappedBeforeChannels ? catGridEl.querySelector('.focusable') : null;
+        const moveFromAutoCat = cappedBeforeChannels && !userMoved && firstCat && document.activeElement === firstCat;
+        stopCapTracking();
         lastShown = { account: state.auth.active, streams: r.streams, follows: r.follows, users: r.users };
         liveGridEl.querySelector('.loading')?.remove();
         liveList = r.streams;
@@ -271,6 +308,10 @@ export function followingView() {
         paintLive();
         liveEmpty.hidden = liveList.length > 0;
         paintOffline(mergeFollows(follows, liveList).offline);
+        if (moveFromAutoCat && liveList.length && host.isConnected && !host.hidden) {
+          const firstLive = liveGridEl.querySelector('.focusable');
+          if (firstLive) focusEl(firstLive, { instant: true });
+        }
         checkSubBadges();
         if (finishChannels) { finishChannels(); finishChannels = null; }
         else refreshCw(); // also after the player: a finished VOD drops off, a new one comes in
@@ -281,7 +322,10 @@ export function followingView() {
         canRun: () => nav.canPoll(),
         isBusy: () => nav.isNavigating(),
         onStatus: (s) => {
-          if (s !== 'ok' && finishChannels) { finishChannels(); finishChannels = null; }
+          if (s !== 'ok') {
+            stopCapTracking();
+            if (finishChannels) { finishChannels(); finishChannels = null; }
+          }
           status.textContent = s === 'offline' ? 'Offline, retrying…' : s === 'ratelimited' ? 'Rate limited, waiting…' : '';
         },
         load: async () => {

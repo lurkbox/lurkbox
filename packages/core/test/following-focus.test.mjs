@@ -1,6 +1,6 @@
 // Following initial focus: cold start holds aria-busy until Continue watching, Categories, and followed channels
 // have all settled so a fast Categories row does not take focus before cards above it appear.
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const matchesSimple = (node, sel) => {
@@ -20,6 +20,7 @@ class FakeNode {
     this.hidden = false;
     this.style = {};
     this.textContent = '';
+    this._listeners = {};
     this.classList = {
       _set: new Set(),
       add: (...c) => c.forEach((x) => this.classList._set.add(x)),
@@ -30,6 +31,7 @@ class FakeNode {
   }
   get className() { return [...this.classList._set].join(' '); }
   set className(v) { this.classList._set = new Set(String(v || '').split(/\s+/).filter(Boolean)); }
+  get parentElement() { return this.parent; }
   get isConnected() { return this.tagName === 'BODY' || !!(this.parent && this.parent.isConnected); }
   setAttribute(k, v) {
     this.attrs[k] = String(v);
@@ -88,8 +90,19 @@ class FakeNode {
     return out;
   }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-  addEventListener() {}
-  focus() { document.activeElement = this; }
+  addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
+  removeEventListener(type, fn) { if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter((x) => x !== fn); }
+  dispatchEvent(ev) {
+    const event = { ...ev, target: ev.target || this };
+    for (let p = this; p; p = p.parent) {
+      for (const fn of p._listeners[ev.type] || []) fn(event);
+      if (!ev.bubbles) break;
+    }
+  }
+  focus() {
+    document.activeElement = this;
+    this.dispatchEvent({ type: 'focusin', target: this, bubbles: true });
+  }
 }
 
 const body = new FakeNode('body');
@@ -247,5 +260,104 @@ test('cached re-entry paints immediately without setting aria-busy', async () =>
     assert.equal(visibleFocusables(second.host)[0].dataset.channelLogin, 'alice');
   } finally {
     second.cleanup();
+  }
+});
+
+test('a stalled Categories request does not hold aria-busy past the initial focus cap', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    catsImpl = () => new Promise(() => {});
+    resumeImpl = async () => [];
+    helixImpl = async (req) => {
+      if (req.path === '/streams/followed') return { ok: true, status: 200, data: { data: [{ user_id: 'u1', user_login: 'alice', user_name: 'Alice', title: 'Hi', game_name: 'Cozy Game', viewer_count: 10 }], pagination: {} } };
+      if (req.path === '/channels/followed') return { ok: true, status: 200, data: { data: [{ broadcaster_id: 'u1', broadcaster_login: 'alice', broadcaster_name: 'Alice' }], pagination: {} } };
+      return { ok: true, status: 200, data: { data: [], pagination: {} } };
+    };
+
+    const { host, cleanup } = mountFollowing('acct-stalled-cats');
+    try {
+      await flush();
+      assert.equal(host.getAttribute('aria-busy'), 'true', 'waits before the cap expires');
+      mock.timers.tick(3000);
+      await flush();
+      assert.equal(host.getAttribute('aria-busy'), null, 'cap releases aria-busy');
+      assert.equal(visibleFocusables(host)[0].dataset.channelLogin, 'alice');
+    } finally {
+      cleanup();
+    }
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('slow channels arriving after the cap move auto-focus from Categories to the first live card unless the user moved focus', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const streamsGate1 = defer();
+    catsImpl = async () => ({
+      ok: true,
+      items: [
+        { id: 'g1', name: 'Cozy Game', slug: 'cozy-game', box_art_url: '' },
+        { id: 'g2', name: 'Puzzle Game', slug: 'puzzle-game', box_art_url: '' },
+      ],
+    });
+    resumeImpl = async () => [];
+    helixImpl = async (req) => {
+      if (req.path === '/streams/followed') {
+        await streamsGate1.promise;
+        return { ok: true, status: 200, data: { data: [{ user_id: 'u1', user_login: 'alice', user_name: 'Alice', title: 'Hi', game_name: 'Cozy Game', viewer_count: 10 }], pagination: {} } };
+      }
+      if (req.path === '/channels/followed') return { ok: true, status: 200, data: { data: [{ broadcaster_id: 'u1', broadcaster_login: 'alice', broadcaster_name: 'Alice' }], pagination: {} } };
+      return { ok: true, status: 200, data: { data: [], pagination: {} } };
+    };
+
+    // Case 1: user did not move focus after the cap landed it on the first Categories card.
+    const first = mountFollowing('acct-slow-auto');
+    try {
+      await flush();
+      assert.equal(first.host.getAttribute('aria-busy'), 'true');
+      mock.timers.tick(3000);
+      await flush();
+      assert.equal(first.host.getAttribute('aria-busy'), null);
+      const catCards = visibleFocusables(first.host);
+      assert.equal(catCards.length, 2);
+      catCards[0].focus(); // simulate tryPendingFocus landing on the first Categories card
+
+      streamsGate1.resolve();
+      await flush();
+      assert.equal(document.activeElement.dataset.channelLogin, 'alice', 'moves auto-focus up to the first live card');
+    } finally {
+      first.cleanup();
+    }
+
+    // Case 2: user moved focus to another card after the cap fired; arriving live cards keep the user's focus.
+    const streamsGate2 = defer();
+    helixImpl = async (req) => {
+      if (req.path === '/streams/followed') {
+        await streamsGate2.promise;
+        return { ok: true, status: 200, data: { data: [{ user_id: 'u2', user_login: 'bob', user_name: 'Bob', title: 'Hi', game_name: 'Cozy Game', viewer_count: 10 }], pagination: {} } };
+      }
+      if (req.path === '/channels/followed') return { ok: true, status: 200, data: { data: [{ broadcaster_id: 'u2', broadcaster_login: 'bob', broadcaster_name: 'Bob' }], pagination: {} } };
+      return { ok: true, status: 200, data: { data: [], pagination: {} } };
+    };
+
+    const second = mountFollowing('acct-slow-user-moved');
+    try {
+      await flush();
+      mock.timers.tick(3000);
+      await flush();
+      const catCards = visibleFocusables(second.host);
+      catCards[0].focus(); // auto-focus
+      catCards[1].focus(); // user moves to the second category
+      catCards[0].focus(); // even if user moves back to the first category
+
+      streamsGate2.resolve();
+      await flush();
+      assert.equal(document.activeElement, catCards[0], 'leaves focus alone after user navigation');
+    } finally {
+      second.cleanup();
+    }
+  } finally {
+    mock.timers.reset();
   }
 });
