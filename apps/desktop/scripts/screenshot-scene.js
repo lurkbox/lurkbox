@@ -248,6 +248,10 @@ app.on('browser-window-created', (_e, win) => {
     await shoot(name);
     // TV: the D-pad to the first live channel and A. Phone: a tap on it.
     const touch = await js("document.body.classList.contains('touch-ui')");
+    // The "Press A to play" check (about 10 s after opening) must not come up behind the card or take its focus.
+    await sleep(11000);
+    if (await js("(() => { const p = document.querySelector('.play-prompt'); return !!p && !p.hidden; })()")) throw new Error('"Press A to play" came up for an offline channel');
+    if (!touch && !(await js("document.getElementById('ended-overlay').contains(document.activeElement)"))) throw new Error('the ended card lost the focus');
     if (!touch) await press('DOWN');
     const pick = await js("(() => { const b = document.activeElement.querySelector('.ended-name') ? document.activeElement : document.querySelector('#ended-overlay .ended-item:nth-child(2)'); return b.querySelector('.ended-name').textContent; })()");
     if (touch) await js("document.querySelector('#ended-overlay .ended-item:nth-child(2)').click(); true");
