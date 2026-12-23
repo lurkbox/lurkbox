@@ -1,5 +1,6 @@
 package io.github.lurkbox.Lurkbox;
 
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -12,6 +13,13 @@ public class LurkboxWebViewClient extends BridgeWebViewClient {
 
     public LurkboxWebViewClient(Bridge bridge) {
         super(bridge);
+    }
+
+    /** Capacitor drops every plugin listener here. Logged, so a page that lost its own can be told from one that never had any. */
+    @Override
+    public void onPageStarted(WebView view, String url, Bitmap favicon) {
+        android.util.Log.i("Lurkbox", "[page] started" + (LurkboxNativePlugin.listensFor("openChannel") ? "; it was already listening, listeners dropped" : ""));
+        super.onPageStarted(view, url, favicon);
     }
 
     @Override

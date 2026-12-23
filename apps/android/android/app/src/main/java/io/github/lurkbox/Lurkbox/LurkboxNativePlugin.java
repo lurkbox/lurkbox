@@ -69,6 +69,11 @@ public class LurkboxNativePlugin extends Plugin {
         if (p != null) p.notifyListeners(event, data);
     }
 
+    static boolean listensFor(String event) {
+        LurkboxNativePlugin p = instance;
+        return p != null && p.hasListeners(event);
+    }
+
     /** Emits the event only when the page listens for it; false when nobody would hear it. */
     static boolean emitIfListening(String event, JSObject data) {
         LurkboxNativePlugin p = instance;
