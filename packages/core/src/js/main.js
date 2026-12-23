@@ -78,8 +78,9 @@ function railButton(id) { return rail.querySelector(`[data-view="${id}"]`); }
 function tryPendingFocus() {
   if (!pendingFocus || hasModal() || playerInFront() || (multi && multi.isOpen)) return;
   const host = topEntry() && topEntry().host;
-  if (!host) return;
+  if (!host || host.getAttribute('aria-busy') === 'true') return;
   const active = document.activeElement;
+  if (active && host.contains(active)) { pendingFocus = null; return; }
   const lost = !active || active === document.body || !active.isConnected || (host.contains(active) === false && !rail.contains(active));
   if (!lost && !pendingFocus.force) return;
   const list = focusables(host);
@@ -94,7 +95,7 @@ function tryPendingFocus() {
   pendingFocus = null;
 }
 
-new MutationObserver(() => tryPendingFocus()).observe(content, { childList: true, subtree: true });
+new MutationObserver(() => tryPendingFocus()).observe(content, { childList: true, subtree: true, attributeFilter: ['aria-busy'] });
 
 // ---------- views ----------
 

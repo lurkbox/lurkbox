@@ -187,8 +187,9 @@ export class Input {
   // ---------- mouse ----------
 
   installMouse() {
-    let lastX = -1;
-    let lastY = -1;
+    let seenMove = false;
+    let lastX = 0;
+    let lastY = 0;
     // Touch: input mode 'touch' (no focus ring, no cursor). The mouse events a browser makes up after a tap don't
     // count as the mouse.
     this.lastTouchAt = -Infinity;
@@ -207,6 +208,7 @@ export class Input {
     });
     window.addEventListener('mousemove', (e) => {
       if (touchedRecently()) return;
+      if (!seenMove) { seenMove = true; lastX = e.screenX; lastY = e.screenY; return; } // initial pointer position (e.g. Gamescope centre)
       if (e.screenX === lastX && e.screenY === lastY) return; // synthetic move after scroll/layout
       lastX = e.screenX;
       lastY = e.screenY;
@@ -216,7 +218,7 @@ export class Input {
     document.addEventListener('mouseover', (e) => {
       if (this.mode.mode !== 'mouse') return;
       const f = e.target.closest && e.target.closest('.focusable');
-      if (f && document.activeElement !== f && !(document.activeElement && document.activeElement.tagName === 'INPUT' && f.tagName !== 'INPUT')) {
+      if (f && !f.closest('[aria-busy="true"]') && document.activeElement !== f && !(document.activeElement && document.activeElement.tagName === 'INPUT' && f.tagName !== 'INPUT')) {
         f.focus({ preventScroll: true });
       }
     });
