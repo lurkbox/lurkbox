@@ -260,6 +260,7 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
     if (!native.takeOpenRequest) return null;
     try {
       const r = await native.takeOpenRequest();
+      if (r && typeof r.video === 'string' && /^\d{1,20}$/.test(r.video)) return { video: r.video, t: Math.max(0, Math.floor(Number(r.t) || 0)) };
       return r && typeof r.channel === 'string' && r.channel ? { channel: r.channel, name: r.name || r.channel } : null;
     } catch { return null; }
   };
@@ -271,6 +272,12 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
       if (h && h.catch) h.catch(() => {});
     } catch { /* no events: the channel still opens at start or when the app comes back */ }
   }
+  // Google TV's Continue watching row (HomeRow.java): only on a TV; the page sends the videos, the host publishes them.
+  const homeRowMembers = native.homeRowPublish ? {
+    homeRowStatus: () => native.homeRowStatus().then((r) => ({ supported: !!(r && r.supported), available: !!(r && r.available) })).catch(() => ({ supported: false, available: false })),
+    homeRowPublish: (accountId, items) => native.homeRowPublish({ accountId: String(accountId), items: Array.isArray(items) ? items.slice(0, 10) : [] }).then((r) => ({ ok: !!(r && r.ok), ...(r && r.error ? { error: String(r.error) } : {}) })),
+    homeRowClear: (accountId) => native.homeRowClear(accountId ? { accountId: String(accountId) } : {}).then((r) => ({ ok: !!(r && r.ok) })),
+  } : {};
   const goLiveMembers = native.goLiveStatus ? {
     goLiveStatus: () => native.goLiveStatus().then(goLiveState),
     goLiveSet: (enabled, mode) => native.goLiveSet({ enabled: !!enabled, ...(mode === 'check' || mode === 'instant' ? { mode } : {}) }).then(goLiveState),
@@ -476,6 +483,7 @@ export function createPlatform({ fetch, prefs, secure = null, app, native = {}, 
     dropsClose: drops ? () => drops.close() : async () => false,
     ...pageMembers,
     ...goLiveMembers,
+    ...homeRowMembers,
     // landscape: the player's Fullscreen turned the screen sideways (held there until it turns it back).
     ...(native.setImmersive ? { setImmersive: (on, opts = {}) => native.setImmersive({ on: !!on, landscape: !!(opts && opts.landscape) }).then(() => undefined) } : {}),
 

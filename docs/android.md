@@ -134,3 +134,13 @@ apps/android/                 (new workspace, depends on @lurkbox/core)
 - **Experimental browser extensions in Twitch chat** (`chatExtensions*`): omit; the core's own 7TV/BTTV/FFZ emotes work everywhere.
 - **The AppImage, Flatpak, deploy script and Steam shortcut**: replaced by an APK/AAB.
 - **Decky bell sync and open requests via files**: replaced by Android notifications and intents if wanted.
+
+## Google TV home screen (Continue watching)
+
+On a TV, `HomeRow.java` publishes the account's Continue watching videos (at most 10, newest first) as one continuation cluster with Google's Engage SDK for TV (`com.google.android.engage:engage-tv`). The page sends them (`packages/core/src/js/home-row.js`) when Lurkbox starts, when it goes to the background, and when the account or settings change. It clears them when the account signs out or the setting is turned off.
+
+- **Entities:** `VideoClipEntity`, `WatchNextType.TYPE_CONTINUE`, a 640x360 poster, position, duration and last engagement time. Nothing is synced across devices.
+- **Picking one:** it opens `lurkbox://video/<id>?t=<seconds>`, an exported VIEW intent filter that is not BROWSABLE. `MainActivity` passes `{ video, t }` to the page as an open request.
+- **Environment:** release builds set `com.google.android.engage.service.ENV=PRODUCTION` (`src/release/AndroidManifest.xml`). Debug builds publish to Google's Engage verification app (`verify_app_multiplatform_public_*.apk` from developer.android.com) for testing.
+- **Approval:** Google TV only shows clusters from apps enrolled in Google's Engage program. Until then the calls fail with a status code, which is logged as `[home-row]`, and Settings says so.
+

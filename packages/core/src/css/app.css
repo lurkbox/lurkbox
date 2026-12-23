@@ -416,7 +416,7 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
 .banner { padding: 1rem 1.3rem; border-radius: var(--radius); margin-bottom: 1.2rem; font-size: 1.15rem; font-weight: 600; }
 .banner.warn { background: var(--surface); border: 0.12rem solid var(--warn); }
 .settings { display: flex; flex-direction: column; gap: 0.4rem; max-width: 60rem; }
-.golive-settings { display: contents; }
+.golive-settings, .home-row-setting { display: contents; }
 /* Settings' tab strip stays in reach while a long tab scrolls. */
 .settings-tabs { position: sticky; top: -1.6rem; z-index: 2; background: var(--bg); } /* flush with the scroller's edge, over its top padding */
 /* Settings search: every tab's matching rows, the best matching tab first. */
@@ -519,7 +519,7 @@ body.input-mouse .cw-chip .cw-chip-touch { display: inline; }
    clicks land on #player-stage and the embed's native UI never wakes up. */
 #player-host, #player-host iframe { pointer-events: none !important; }
 /* Mini player (desktop, More → Mini player): only the video, draggable; the corner button or any controller button restores. */
-body.mini-player #chat, body.mini-player #player-overlay, body.mini-player .corner-badge, body.mini-player #raid-overlay, body.mini-player .pp-card, body.mini-player .pp-chip, body.mini-player #toasts { display: none !important; }
+body.mini-player #chat, body.mini-player #player-overlay, body.mini-player .corner-badge, body.mini-player #raid-overlay, body.mini-player #ended-overlay, body.mini-player .pp-card, body.mini-player .pp-chip, body.mini-player #toasts { display: none !important; }
 body.mini-player #player-stage { -webkit-app-region: drag; }
 /* Audio only (the quality menu or Settings → Player → Default quality): the channel instead of a picture. */
 video.audio-only { visibility: hidden; } /* the sound only (a picture would be the last frame, or none) */
@@ -540,7 +540,7 @@ body.player-docked #player-screen {
   z-index: 25; border: 1px solid var(--border); border-radius: 0.8rem; overflow: hidden; box-shadow: 0 0.6rem 2rem var(--shadow);
 }
 body.player-docked #player-stage { margin: 0 !important; }
-body.player-docked #chat, body.player-docked #player-overlay, body.player-docked .corner-badge, body.player-docked #raid-overlay,
+body.player-docked #chat, body.player-docked #player-overlay, body.player-docked .corner-badge, body.player-docked #raid-overlay, body.player-docked #ended-overlay,
 body.player-docked .pp-card, body.player-docked .pp-chip, body.player-docked .twitch-chat-host, body.player-docked .play-prompt,
 body.player-docked .ticker-strip, body.player-docked #player-status, body.player-docked .seek-flash { display: none !important; }
 .dock-ui { position: absolute; inset: 0; z-index: 7; cursor: pointer; }
@@ -729,7 +729,17 @@ body.mini-player #player-stage:hover .mini-restore { display: block; }
 .prompt-help { margin: 0; color: var(--fg-dim); }
 
 
-#raid-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 5; }
+#raid-overlay, #ended-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 5; }
+.ended-card { max-width: min(56rem, 92vw); padding: 2rem 2.6rem; }
+.ended-title { font-size: 2.6rem; font-weight: 900; margin: 0.3rem 0 1rem; }
+.ended-list { display: flex; flex-direction: column; gap: 0.6rem; align-items: stretch; }
+.ended-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 1.2rem; text-align: left; font-size: 1.5rem; white-space: normal; }
+.ended-item.primary, .ended-stay { justify-content: center; text-align: center; }
+.ended-name { font-weight: 800; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ended-sub { color: var(--fg-dim); font-size: 1.2rem; white-space: nowrap; }
+body.touch-ui .ended-card { padding: 1.4rem 1.2rem; }
+body.touch-ui .ended-title { font-size: 2rem; margin-bottom: 0.8rem; }
+body.touch-ui .ended-item { font-size: 1.3rem; }
 .raid-card { background: var(--panel-bg); color: var(--fg); border: 0.25rem solid var(--accent); border-radius: 1.6rem; padding: 2.2rem 3.4rem; text-align: center; box-shadow: 0 0 4rem var(--ring-glow); }
 .raid-kicker { font-size: 1.5rem; color: var(--fg-dim); }
 .raid-target { font-size: 3.6rem; font-weight: 900; margin: 0.4rem 0; }
@@ -791,7 +801,7 @@ body.video-only.player-active #player-overlay,
 body.video-only.player-active #toasts,
 body.video-only.player-active .play-prompt,
 body.pip #chat, body.pip #player-overlay, body.pip #toasts, body.pip .play-prompt,
-body.pip .corner-badge, body.pip #player-status, body.pip #modal-root { display: none !important; }
+body.pip .corner-badge, body.pip #ended-overlay, body.pip #player-status, body.pip #modal-root { display: none !important; }
 body.video-only.player-active .raid-card { transform: scale(1.3); }
 body.pip #player-screen, body.pip #player-stage { padding: 0 !important; margin: 0 !important; }
 .exit-modal .row { justify-content: center; }

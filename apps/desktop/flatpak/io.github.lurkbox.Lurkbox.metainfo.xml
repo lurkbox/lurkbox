@@ -82,6 +82,15 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.17" date="2026-12-22">
+      <description><p>Opening an offline channel no longer shows "Press A to play" behind the card of what to watch next, which took the controller's focus.</p></description>
+    </release>
+    <release version="0.3.16" date="2026-12-21">
+      <description><p>When a stream ends, the player offers its last broadcast and channels that are live now. Choosing the stream that the corner window already plays makes it big again without restarting it.</p></description>
+    </release>
+    <release version="0.3.15" date="2026-12-21">
+      <description><p>Android TV: Continue watching videos are offered to Google TV's own Continue watching row (Google's Engage SDK; Google TV shows it once Lurkbox is approved).</p></description>
+    </release>
     <release version="0.3.14" date="2026-12-16">
       <description><p>Settings has a search box that finds any setting as you type, forgiving typos.</p></description>
     </release>

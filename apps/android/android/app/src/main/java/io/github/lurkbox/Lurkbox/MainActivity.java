@@ -124,8 +124,12 @@ public class MainActivity extends BridgeActivity {
         takeOpenIntent(intent);
     }
 
-    /** A tapped go-live notification: the page opens the channel (now if it is listening, else when it is ready). */
+    /**
+     * A tapped go-live notification, or a video from Google TV's Continue watching row (lurkbox://video/<id>?t=<s>):
+     * the page opens it (now if it is listening, else when it is ready).
+     */
     private void takeOpenIntent(Intent intent) {
+        if (takeVideoIntent(intent)) return;
         String login = intent == null ? null : intent.getStringExtra(GoLive.EXTRA_LOGIN);
         if (login == null || !login.matches(GoLive.LOGIN_RE)) return;
         String name = intent.getStringExtra(GoLive.EXTRA_NAME);
@@ -138,6 +142,25 @@ public class MainActivity extends BridgeActivity {
         synchronized (MainActivity.class) { pendingOpen = data; }
         boolean told = LurkboxNativePlugin.emitIfListening("openChannel", data);
         android.util.Log.i("Lurkbox", "[open] channel from a notification" + (told ? "" : " (kept for the page)"));
+    }
+
+    /** lurkbox://video/<id>?t=<seconds> (HomeRow): kept like a channel request; true when it was one. */
+    private boolean takeVideoIntent(Intent intent) {
+        android.net.Uri u = intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) ? null : intent.getData();
+        if (u == null || !"lurkbox".equals(u.getScheme()) || !"video".equals(u.getHost())) return false;
+        java.util.List<String> seg = u.getPathSegments();
+        String id = seg.size() == 1 ? seg.get(0) : "";
+        intent.setData(null); // not again after a rotation or a restore
+        if (!id.matches("\\d{1,20}")) return true;
+        long t = 0;
+        try { t = Math.max(0, Math.min(Long.parseLong(u.getQueryParameter("t") == null ? "0" : u.getQueryParameter("t")), 360000L)); } catch (NumberFormatException ignored) { /* from the start */ }
+        JSObject data = new JSObject();
+        data.put("video", id);
+        data.put("t", t);
+        synchronized (MainActivity.class) { pendingOpen = data; }
+        boolean told = LurkboxNativePlugin.emitIfListening("openChannel", data);
+        android.util.Log.i("Lurkbox", "[open] video from the home screen" + (told ? "" : " (kept for the page)"));
+        return true;
     }
 
     @Override

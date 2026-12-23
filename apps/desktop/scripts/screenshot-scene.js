@@ -88,6 +88,9 @@ const SETUP = {
   'phone-player': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   // Back from the player: the corner window over the lists (player.dock); a tap makes it big again.
   docked: {},
+  // A live channel that goes offline without a raid: the card with its broadcast again and channels live now.
+  'stream-ended': {},
+  'phone-stream-ended': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   'phone-docked': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
   // Android's picture-in-picture window (body.pip) while the corner window plays: only the video, filling it.
   'phone-docked-pip': { touch: true, env: { LURKBOX_DEMO_SIZE: '412x915' } },
@@ -236,6 +239,26 @@ app.on('browser-window-created', (_e, win) => {
   };
   const playing = (min = 1.5) => waitFor('the video to play', `(() => { const v = __shot.video(); return !!(v && v.readyState >= 3 && !v.paused && v.currentTime > ${min}); })()`, 30000);
   const following = () => waitFor('Following', "document.querySelectorAll('[data-view=following] .grid .card').length >= 20");
+  /** An offline channel (velvetvoxel, offline in the demo): the ended card, then A on a live channel plays it. */
+  const streamEnded = async (name) => {
+    await following();
+    await js("window.__lurkbox.nav.playChannel({ login: 'velvetvoxel', name: 'VelvetVoxel' }); true");
+    await waitFor('the ended card', "(() => { const o = document.getElementById('ended-overlay'); return o && !o.hidden && o.querySelectorAll('.ended-item').length > 1 && (document.body.classList.contains('touch-ui') || o.contains(document.activeElement)); })()", 30000);
+    await settle();
+    await shoot(name);
+    // TV: the D-pad to the first live channel and A. Phone: a tap on it.
+    const touch = await js("document.body.classList.contains('touch-ui')");
+    // The "Press A to play" check (about 10 s after opening) must not come up behind the card or take its focus.
+    await sleep(11000);
+    if (await js("(() => { const p = document.querySelector('.play-prompt'); return !!p && !p.hidden; })()")) throw new Error('"Press A to play" came up for an offline channel');
+    if (!touch && !(await js("document.getElementById('ended-overlay').contains(document.activeElement)"))) throw new Error('the ended card lost the focus');
+    if (!touch) await press('DOWN');
+    const pick = await js("(() => { const b = document.activeElement.querySelector('.ended-name') ? document.activeElement : document.querySelector('#ended-overlay .ended-item:nth-child(2)'); return b.querySelector('.ended-name').textContent; })()");
+    if (touch) await js("document.querySelector('#ended-overlay .ended-item:nth-child(2)').click(); true");
+    else await press('A');
+    await waitFor('the picked channel', "document.getElementById('ended-overlay').hidden && window.__lurkbox.player.current && window.__lurkbox.player.current.kind === 'live' && window.__lurkbox.player.current.login !== 'velvetvoxel'");
+    console.log(`[shot] ended card: picked ${pick} -> ${await js('window.__lurkbox.player.current.kind + " " + window.__lurkbox.player.current.login')}`);
+  };
   const openFirstLive = async () => {
     await following();
     await js("document.querySelector('[data-view=following] .grid-live .card').focus(); true");
@@ -317,6 +340,8 @@ app.on('browser-window-created', (_e, win) => {
       await js("window.__lurkbox.player.embed.setQuality('auto'); true");
       await waitFor('video again', "(() => { const v = document.querySelector('#player-host video'); return !document.getElementById('player-stage').classList.contains('audio-only') && v && !v.paused && v.getVideoPlaybackQuality().totalVideoFrames > 10; })()", 20000);
     },
+    async 'stream-ended'() { await streamEnded('stream-ended'); },
+    async 'phone-stream-ended'() { await streamEnded('phone-stream-ended'); },
     async docked() {
       await openFirstLive();
       await sleep(1500);
@@ -328,6 +353,16 @@ app.on('browser-window-created', (_e, win) => {
       await waitFor('the full player again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked') && window.__lurkbox.player.active");
       await press('B');
       await waitFor('the corner window again', "document.body.classList.contains('player-docked')");
+      // A again on the same channel (focus went back to its tile): big again, the same playback, no reload.
+      await js("window.__shotPlaying = { video: document.querySelector('#player-host video'), embed: window.__lurkbox.player.embed, t: document.querySelector('#player-host video').currentTime }; true");
+      await press('A');
+      await waitFor('the same stream big again', "document.body.classList.contains('player-active') && !document.body.classList.contains('player-docked')");
+      await sleep(1500);
+      const same = await js("(() => { const p = window.__shotPlaying, v = document.querySelector('#player-host video'); return v === p.video && window.__lurkbox.player.embed === p.embed && v.currentTime > p.t && !v.paused; })()");
+      if (!same) throw new Error('opening the docked channel again restarted it');
+      console.log('[shot] same channel from the corner: kept playing');
+      await press('B');
+      await waitFor('the corner window a third time', "document.body.classList.contains('player-docked')");
       await js("document.querySelector('.dock-close').click(); true");
       await waitFor('the player closed', "!window.__lurkbox.player.active && !document.body.classList.contains('player-docked')");
     },

@@ -30,6 +30,8 @@ import { isTouchLayout, isPhoneLayout } from './layout.js';
 
 /** Player log line: console plus userData/lurkbox.log (readable over SSH). */
 /** Back from the player keeps it playing in a corner window (Settings → Player). */
+/** How long the "stream ended" card waits for a raid after the channel goes offline. */
+const ENDED_WAIT_MS = 6000;
 function dockOnBack() { return state.settings.dockOnBack !== false; }
 
 function plog(msg) {
@@ -57,6 +59,8 @@ import { clipAuthState, buildClipCreate, clipCreateResult, clipShortLink, addMyC
 import { liveBadge, catchUpDecision, backgroundCap, pickDefaultQuality } from './hls-util.js';
 import { PredictionsUI, watchPredictions } from './predictions-ui.js';
 import { VodChatReplay } from '../shared/vod-chat.js';
+import { endedSuggestions } from '../shared/stream-ended.js';
+import { t } from './i18n.js';
 
 const EMBED_URL = 'https://player.twitch.tv/js/embed/v1.js';
 const EMBED_PARENT = ['localhost']; // must match the host the UI is served from
@@ -114,6 +118,9 @@ export class Player {
     this.host = document.getElementById('player-host');
     this.overlay = document.getElementById('player-overlay');
     this.raidEl = document.getElementById('raid-overlay');
+    this.endedEl = document.getElementById('ended-overlay');
+    this.offlineCur = null; // this.current when the player reported it offline (isOffline)
+    this.ended = null; // the "stream ended" card: { cur, timer, shown }
     this.statusEl = document.getElementById('player-status');
     this.chatPanel = document.getElementById('chat');
     this.chat = new Chat(this.chatPanel);
@@ -593,10 +600,19 @@ export class Player {
       this.embed.addEventListener(P.PAUSE, () => this.onPaused());
       this.embed.addEventListener(P.OFFLINE, () => {
         if (this.current && this.current.kind === 'live' && !this.raid.active) this.setStatus(`${this.current.name} is offline`);
+        this.offlineCur = this.current; // nothing to play: no "Press A to play", which would take the focus from the ended card
+        this.hidePlayPrompt();
+        this.scheduleEnded();
       });
-      this.embed.addEventListener(P.ONLINE, () => this.setStatus(''));
+      this.embed.addEventListener(P.ONLINE, () => {
+        this.setStatus('');
+        this.clearEnded();
+        if (this.isOffline() && !this.playingSeen) { this.offlineCur = null; this.armPlayWatchdog(); }
+        this.offlineCur = null;
+      });
       this.embed.addEventListener(P.ENDED, () => {
         if (this.current && this.current.kind === 'live' && this.rewind) { this.goLive('caught up'); return; }
+        if (this.current && this.current.kind === 'live') { this.scheduleEnded(); return; } // the broadcast's last segment
         if (this.current && this.current.kind === 'clip') {
           if (state.settings.clipAutoplay !== false && this.clipNeighbour(1)) { this.stepClip(1, { auto: true }); return; }
           this.setStatus('Clip ended. B to go back.');
@@ -761,14 +777,14 @@ export class Player {
     clearTimeout(this.earlyTimer1);
     clearTimeout(this.earlyTimer2);
     const early = async (label) => {
-      if (!this.active || this.playingSeen) return;
+      if (!this.active || this.playingSeen || this.isOffline()) return;
       const clicked = await window.lurkbox.dismissPlayerGate({ play: true });
       if (clicked) { this.lastStall = `autoplay refused, clicked ${clicked}`; plog(`${label}: clicked ${clicked}`); }
     };
     this.earlyTimer1 = setTimeout(() => early('1.5 s check'), 1500);
     this.earlyTimer2 = setTimeout(() => early('4 s check'), 4000);
     this.playTimer = setTimeout(async () => {
-      if (!this.active || this.playingSeen) return;
+      if (!this.active || this.playingSeen || this.isOffline()) return;
       const clicked = await window.lurkbox.dismissPlayerGate({ play: true });
       const reason = clicked ? `gate (${clicked})` : (this.lastStall || 'no PLAYING event');
       plog(`no playback after 8 s: ${reason}; paused=${this.safe(() => this.embed.isPaused())} muted=${this.safe(() => this.embed.getMuted())}`);
@@ -779,7 +795,11 @@ export class Player {
 
   safe(fn) { try { return fn(); } catch { return '?'; } }
 
+  /** The player said this channel is offline, and it hasn't come back since. */
+  isOffline() { return !!this.offlineCur && this.offlineCur === this.current; }
+
   showPlayPrompt() {
+    if (this.isOffline()) return;
     this.playPrompt.hidden = false;
     // Not while you type a message or use a pop-over: the prompt waits for A outside them.
     const a = document.activeElement;
@@ -840,6 +860,7 @@ export class Player {
     // The Twitch player's <video> is in its own frame: hosts that watch playback (Android's picture-in-picture and
     // keep-screen-on) read this class too.
     document.body.classList.add('player-playing');
+    this.offlineCur = null; // it plays after all
     if (this.vodTimeline && this.current && this.current.kind === 'video') { vlog(this.vodTimeline.finish('PLAYING', this.embed && !this.embed.isDirect ? 'Twitch player' : '')); this.vodTimeline = null; }
     if (!this.playingSeen) {
       plog(`PLAYING after ${Math.round(performance.now() - (this.loadedAt || 0))} ms`);
@@ -1802,6 +1823,7 @@ export class Player {
   onRaid(ev) {
     if (!this.active || !this.current || this.current.kind !== 'live') return;
     if (ev.from_broadcaster_user_id !== this.current.userId) return;
+    this.clearEnded(); // the raid is what comes next
     this.raid.start(ev, { follow: !!state.settings.raidFollow, delaySec: state.settings.raidDelay });
   }
 
@@ -1825,6 +1847,96 @@ export class Player {
   cancelRaid() {
     this.raid.clear();
     this.hideRaid();
+    this.clearEnded();
+  }
+
+  // ---------- the stream ended ----------
+
+  /**
+   * The live channel went offline (or was offline when opened). A raid usually comes first or right after, so the
+   * card waits a few seconds; then it offers the broadcast's archive and channels live now (followed first, then the
+   * same category). Signed out there is nothing to ask Helix, so the offline status line stays alone.
+   */
+  scheduleEnded() {
+    const cur = this.current;
+    if (!cur || cur.kind !== 'live' || !state.auth.signedIn || this.raid.active) return;
+    if (this.ended && this.ended.cur === cur) return; // already waiting or shown
+    this.clearEnded();
+    const ended = { cur, timer: null, shown: false };
+    this.ended = ended;
+    ended.timer = setTimeout(() => { this.showEnded(ended).catch((e) => console.warn('[player] ended card', e.message)); }, ENDED_WAIT_MS);
+  }
+
+  async showEnded(ended) {
+    const cur = ended.cur;
+    const still = () => this.ended === ended && this.current === cur && this.active && !this.raid.active;
+    const quiet = (p) => p.catch(() => null);
+    const info = cur.userId ? await quiet(tw.channelInfo(cur.userId)) : null;
+    const gameId = (cur.stream && cur.stream.game_id) || (info && info.game_id) || null;
+    const [followed, category, videos] = await Promise.all([
+      quiet(followedLive()),
+      gameId ? quiet(tw.streamsByGame(gameId)) : null,
+      cur.userId ? quiet(tw.videos(cur.userId, undefined, 'archive', 1)) : null,
+    ]);
+    if (!still()) return;
+    const { video, live } = endedSuggestions({
+      current: cur, followed: followed || [], category: (category && category.items) || [],
+      lastVideo: (videos && videos.items && videos.items[0]) || null,
+    });
+    const items = [];
+    if (video) items.push(button(t('Watch the last broadcast'), () => { this.clearEnded(); this.openVideo(video); }, { class: 'ended-item primary' }));
+    for (const { stream: st, why } of live) {
+      items.push(button([
+        el('span', { class: 'ended-name' }, st.user_name || st.user_login),
+        el('span', { class: 'ended-sub' }, [why === 'followed' ? t('Following') : st.game_name || '', `${fmtViewers(st.viewer_count)}`].filter(Boolean).join(' · ')),
+      ], () => { this.clearEnded(); this.openLive({ login: st.user_login, name: st.user_name, userId: st.user_id, stream: st }); }, { class: 'ended-item' }));
+    }
+    items.push(button(t('Stay here'), () => this.dismissEnded(), { class: 'ended-item ended-stay' }));
+    this.endedEl.replaceChildren(el('div', { class: 'raid-card ended-card' },
+      el('div', { class: 'raid-kicker' }, t('{name} is offline', { name: cur.name || cur.login })),
+      el('div', { class: 'ended-title' }, live.length ? t('Live now') : t('The stream ended')),
+      el('div', { class: 'ended-list' }, ...items),
+      isTouchLayout() ? null : hint(t('{A} watch · {B} stay here'), 'raid-hint')));
+    this.endedEl.hidden = false;
+    ended.shown = true;
+    document.body.classList.add('ended-open');
+    if (!this.docked && !isTouchLayout()) focusEl(items[0], { instant: true }); // a tap needs no focus ring
+  }
+
+  /** B or "Stay here": the card goes; the offline line stays. */
+  dismissEnded() {
+    if (!this.ended) return;
+    this.ended.dismissed = true;
+    this.hideEnded();
+  }
+
+  hideEnded() {
+    document.body.classList.remove('ended-open');
+    if (this.endedEl) { this.endedEl.hidden = true; this.endedEl.replaceChildren(); }
+  }
+
+  /** Another channel, a raid, back online, closing: no card and no pending one. */
+  clearEnded() {
+    if (this.ended) clearTimeout(this.ended.timer);
+    this.ended = null;
+    this.hideEnded();
+  }
+
+  /** The card's buttons: the D-pad moves, A picks, B stays. True when the card took the action. */
+  handleEnded(action) {
+    if (!this.ended || !this.ended.shown || this.ended.dismissed || this.docked) return false;
+    if (action === B) { this.dismissEnded(); return true; }
+    if (action === A) {
+      const a = document.activeElement;
+      (a && this.endedEl.contains(a) ? a : this.endedEl.querySelector('.ended-item')).click();
+      return true;
+    }
+    if (DIRECTIONS.includes(action)) {
+      if (!this.endedEl.contains(document.activeElement)) focusFirst(this.endedEl);
+      else moveFocus(action, this.endedEl);
+      return true;
+    }
+    return false;
   }
 
   followRaid(ev) {
@@ -2383,6 +2495,7 @@ export class Player {
       this.openPredictions();
       return true;
     }
+    if (this.handleEnded(action)) return true;
     if (this.raid.active) {
       if (action === B) { this.raid.cancel(); return true; }
       if (action === A) { this.raid.followNow(); return true; }
