@@ -278,6 +278,7 @@ Settings → Appearance → **Match Steam library artwork to theme** (off by def
 | Emote picker, quick chat (in the chat box) | X, Y | | smiley, lightning buttons |
 | In quick chat: send, edit, add | A, Y, X | Enter | click |
 | Jump to live | X | L | Jump to live (overlay) |
+| Play, pause, stop (in player) | | Media keys, or the system's media controls (MPRIS on Linux) | |
 | Previous / next channel (in player; a clip: previous / next clip); sections (elsewhere) | LB / RB | Q / E, PageUp / PageDown | |
 | Fullscreen | | F11 | |
 

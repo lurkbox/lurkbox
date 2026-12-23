@@ -663,9 +663,10 @@ async function start() {
   // Quality while in the background: after 3 s unfocused, the direct engine drops to the chosen cap.
   const background = new UnfocusedMode({ delay: 3000, onChange: (on) => { player.setBackground(on); multi.setBackground(on); } });
   window.lurkbox.onWindowFocus((f) => { unfocused.setFocus(f); background.setFocus(f); blurredAt = f ? null : Date.now(); if (f) nav.pokePollers(); });
-  // The host's media buttons (Android's picture-in-picture window): play/pause the open player.
+  // The host's media buttons (Android's picture-in-picture window, the desktop's media keys): play/pause the open player.
   if (window.lurkbox.onMediaAction) {
     window.lurkbox.onMediaAction((action) => {
+      if (multi.isOpen) { multi.mediaAction(action); return; }
       if (!player.active || !player.embed) return;
       if (action === 'stop') { nav.closePlayer(); return; } // the audio-only notification's Stop
       const paused = !!player.embed.isPaused();
