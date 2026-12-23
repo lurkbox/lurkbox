@@ -16,8 +16,9 @@ const { EmoteIndexStore } = require('../../src/main/emote-index.js');
 const { createAccountRemover } = require('../../src/main/account-data.js');
 const { settingsWithoutAccount, PER_ACCOUNT_SETTINGS } = require('@lurkbox/core/src/shared/account-data.js');
 
-const A = '111';
-const B = '222';
+// Long enough that the digits of a log line's time can't contain one.
+const A = '10000111';
+const B = '20000222';
 const fakeSafe = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(s).reverse(), decryptString: (b) => Buffer.from(b).reverse().toString() };
 function fakeCookies(initial = []) {
   let list = initial.map((c) => ({ path: '/', secure: true, ...c }));
@@ -106,7 +107,7 @@ function assertAGone(t) {
   assert.equal(fs.existsSync(path.join(t.dir, 'notify-channels.json')), false, 'the Decky export for this user');
   for (const k of PER_ACCOUNT_SETTINGS) assert.equal(A in s[k], false, `${k} still has the account`);
   const log = fs.readFileSync(path.join(t.dir, 'lurkbox.log'), 'utf8') + fs.readFileSync(path.join(t.dir, 'lurkbox.log.1'), 'utf8');
-  assert.equal(/alice|111/.test(log), false, 'the log still mentions the account');
+  assert.equal(new RegExp(`alice|${A}`).test(log), false, 'the log still mentions the account');
   assert.match(log, /playing x/);
   assert.match(log, /log lines of a signed-out account removed/);
   assert.ok(t.events.logRewritten >= 1);

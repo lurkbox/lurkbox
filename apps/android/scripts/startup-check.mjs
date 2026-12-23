@@ -5,7 +5,7 @@
 //   node apps/android/scripts/startup-check.mjs <app.apk> [screenshot.png]
 // Needs a debug APK: the page is read through WebView DevTools, which Capacitor only enables in debuggable builds.
 import fs from 'node:fs';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 
 const APP_ID = 'io.github.lurkbox.Lurkbox';
 const PORT = 9333;
@@ -81,12 +81,17 @@ async function findPage() {
 /** evaluate() in the app's page as it is now. */
 const evalPage = async (expression) => evaluate((await findPage()).webSocketDebuggerUrl, expression);
 
+// The whole run's log goes to a file as it happens: the checks below clear logcat, and with it the app's start.
+const LOGCAT = shot ? shot.replace(/\.png$/, '') + '-logcat.txt' : '';
+let logcat = null;
+
 let failed = '';
 try {
   console.log(`installing ${apk}`);
   adb('install', '-r', '-g', apk);
   adbTry('shell', 'am', 'force-stop', APP_ID);
   adb('logcat', '-c');
+  if (LOGCAT) logcat = spawn('adb', ['logcat'], { stdio: ['ignore', fs.openSync(LOGCAT, 'w'), 'ignore'] });
   adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/.MainActivity`);
 
   const pid = await waitFor('the app process', () => adbTry('shell', 'pidof', APP_ID), 60_000);
@@ -233,8 +238,8 @@ try {
 } finally {
   if (shot) {
     try { fs.writeFileSync(shot, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })); console.log(`screenshot: ${shot}`); } catch {}
-    try { fs.writeFileSync(shot.replace(/\.png$/, '') + '-logcat.txt', adbTry('logcat', '-d')); } catch {}
   }
+  if (logcat) { await sleep(1000); logcat.kill(); }
   adbTry('forward', '--remove', `tcp:${PORT}`);
 }
 
@@ -242,6 +247,11 @@ if (failed) {
   console.error(`\nFAIL: ${failed}`);
   const errors = uncaught();
   if (errors.length) console.error(`\nWebView errors:\n${errors.join('\n')}`);
+  // The page's start and its native listeners, for the open flake: a notification tapped with no listener left.
+  if (logcat) {
+    const starts = fs.readFileSync(LOGCAT, 'utf8').split('\n').filter((l) => /\[page\]|\[open\]|methodName: (addListener|removeListener|removeAllListeners|takeOpenRequest)|Loading app/.test(l));
+    console.error(`\npage start and listeners:\n${starts.slice(0, 80).join('\n') || '(none)'}`);
+  }
   const crash = adbTry('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:I', 'ActivityTaskManager:I', 'Lurkbox:*', 'Capacitor:*', 'Capacitor/Plugin:*', 'chromium:*');
   console.error(`\nlogcat (app, activities, crashes):\n${crash.split('\n').slice(-80).join('\n') || '(empty)'}`);
   process.exit(1);
