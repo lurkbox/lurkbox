@@ -10,21 +10,28 @@ import com.getcapacitor.BridgeWebViewClient;
 
 /** Capacitor's WebView client plus the HLS proxy path on the app's own origin (https://localhost/_lbhls/...). */
 public class LurkboxWebViewClient extends BridgeWebViewClient {
+    private final Bridge bridge;
 
     public LurkboxWebViewClient(Bridge bridge) {
         super(bridge);
+        this.bridge = bridge;
     }
 
-    /** Capacitor drops every plugin listener here. Logged, so a page that lost its own can be told from one that never had any. */
+    /**
+     * Not super: Capacitor drops every plugin listener here (bridge.reset), to forget the previous page's. When Android
+     * restarts the activity during a slow start, this arrives after the new page has added its own, and those were lost:
+     * a tapped go-live notification, Back and the return to the front did nothing. shouldInterceptRequest resets instead.
+     */
     @Override
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
-        android.util.Log.i("Lurkbox", "[page] started" + (LurkboxNativePlugin.listensFor("openChannel") ? "; it was already listening, listeners dropped" : ""));
-        super.onPageStarted(view, url, favicon);
+        android.util.Log.i("Lurkbox", "[page] started" + (LurkboxNativePlugin.listensFor("openChannel") ? "; already listening" : ""));
     }
 
     @Override
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         Uri url = request.getUrl();
+        // A new page's document, before any of its scripts can run: forget the previous page's listeners.
+        if (request.isForMainFrame()) bridge.reset();
         if ("https".equals(url.getScheme()) && "localhost".equals(url.getHost()) && HlsProxy.handles(url.getEncodedPath())) {
             return HlsProxy.serve(request.getMethod(), url.getEncodedPath(), url.getEncodedQuery(), request.getRequestHeaders());
         }
