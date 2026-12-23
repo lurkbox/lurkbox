@@ -133,18 +133,11 @@ jobs:
           path: dist/*.AppImage
           retention-days: 7
 
-  desktop-other:
-    name: ${{ matrix.name }}
+  # Windows only: GitHub often has no Mac free and cancels the job. Releases build macOS (release.yml, release-mac.yml).
+  windows:
+    name: Windows build
     needs: unit
-    strategy:
-      fail-fast: false
-      matrix:
-        # macOS only on main (releases have their own build): GitHub sometimes has no Mac for 15 minutes and cancels the job.
-        include: >-
-          ${{ fromJSON(github.event_name == 'pull_request'
-          && '[{"name":"Windows build","os":"windows-latest","dist":"dist:win"}]'
-          || '[{"name":"Windows build","os":"windows-latest","dist":"dist:win"},{"name":"macOS build","os":"macos-15-intel","dist":"dist:mac"}]') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,19 +148,12 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm rebuild electron
-      # Spotlight indexing keeps the dmg's volume busy ("hdiutil: couldn't eject … Resource busy"): off, and one retry.
-      - if: runner.os == 'macOS'
-        run: sudo mdutil -a -i off || true
-      - run: npm run ${{ matrix.dist }} -w apps/desktop -- --publish never || npm run ${{ matrix.dist }} -w apps/desktop -- --publish never
+      - run: npm run dist:win -w apps/desktop -- --publish never
         shell: bash
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Lurkbox-${{ matrix.os }}
-          path: |
-            dist/*.exe
-            dist/*.dmg
+          name: Lurkbox-windows-latest
+          path: dist/*.exe
           retention-days: 7
 
   android:
