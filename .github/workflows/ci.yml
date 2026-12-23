@@ -139,9 +139,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Windows build, os: windows-latest, dist: 'dist:win' }
-          - { name: macOS build, os: macos-15-intel, dist: 'dist:mac' }
+        # macOS only on main (releases have their own build): GitHub sometimes has no Mac for 15 minutes and cancels the job.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"name":"Windows build","os":"windows-latest","dist":"dist:win"}]'
+          || '[{"name":"Windows build","os":"windows-latest","dist":"dist:win"},{"name":"macOS build","os":"macos-15-intel","dist":"dist:mac"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
