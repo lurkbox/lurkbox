@@ -1,5 +1,6 @@
 // Renderer entry: router, left rail, input dispatch and startup routing.
 import { initState, state, onState, applyTheme, applyDisplay, flushSettings } from './state.js';
+import { startAlerts } from './live-alerts.js';
 import { startHomeRow } from './home-row.js';
 import { flushRemovals } from './continue-watching.js';
 import { handleSliderAction } from './slider.js';
@@ -617,6 +618,7 @@ let pendingReturnToSignIn = false;
 
 async function start() {
   await initState();
+  if (!state.info.touch) startAlerts();
   // Demo mode (README screenshots; desktop LURKBOX_DEMO=1): fake clock, chat and emote APIs, no network. See demo/.
   if (state.info.demo) (await import('./demo/install.js')).installDemo(window, state.info.demo);
   setLanguage(resolveLanguage(state.settings.language));

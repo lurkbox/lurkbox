@@ -15,6 +15,9 @@ export const THEMES = ['lurkbox', 'game-mode', 'classic-purple', 'oled', 'daylig
 export const CUSTOM_KEYS = ['bg', 'surface', 'accent', 'fg', 'muted'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
+export const LIVE_POSITIONS = ['Top left', 'Top center', 'Top right', 'Bottom left', 'Bottom center', 'Bottom right'];
+export const LIVE_DURATIONS = [3, 5, 8, 10, 15];
+
 export const DEFAULT_SETTINGS = Object.freeze({
   clientId: DEFAULT_CLIENT_ID, // an empty string saved in Settings means "no Client ID"
   defaultQuality: 'auto', // 'auto', 'chunked' (Source), '1080p60', '720p60', '720p30', '480p30', '360p30', '160p30'
@@ -47,6 +50,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   navSounds: true,
   strongFocus: false, // Accessibility: a thicker focus ring with a dark edge, in every theme
   reduceMotion: false, // Accessibility: no focus zoom, smooth scrolling, animations or scrolling titles
+  liveAlerts: true,
+  livePosition: 'Top right',
+  liveDuration: 5,
   navSoundVolume: 30,
   language: 'auto', // 'auto' (the system's language if Lurkbox has it) or a code from js/i18n.js LANGUAGES
   profilePicker: 'remember', // 'remember' last account | 'ask' at startup
@@ -93,7 +99,9 @@ export function sanitizeSettings(patch) {
   if ('clientId' in patch) out.clientId = String(patch.clientId || '').trim().replace(/[^A-Za-z0-9]/g, '');
   if ('updateNotified' in patch) out.updateNotified = /^\d{1,6}\.\d{1,6}\.\d{1,6}(-[0-9A-Za-z.-]{1,64})?$/.test(String(patch.updateNotified || '')) ? String(patch.updateNotified) : '';
   if ('defaultQuality' in patch) out.defaultQuality = String(patch.defaultQuality || 'auto');
-  for (const k of ['chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'dockOnBack', 'pipOnLeave', 'homeRowOn', 'fullscreenApp', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'chatMentions', 'checkUpdates', 'showPredictions', 'strongFocus', 'reduceMotion']) {
+  if ('livePosition' in patch) out.livePosition = LIVE_POSITIONS.includes(patch.livePosition) ? patch.livePosition : DEFAULT_SETTINGS.livePosition;
+  if ('liveDuration' in patch) out.liveDuration = LIVE_DURATIONS.includes(patch.liveDuration) ? patch.liveDuration : DEFAULT_SETTINGS.liveDuration;
+  for (const k of ['liveAlerts', 'chatDefault', 'raidFollow', 'skipContentGate', 'inputWhenUnfocused', 'confirmExit', 'videoOnlyUnfocused', 'dockOnBack', 'pipOnLeave', 'homeRowOn', 'fullscreenApp', 'hwDecode', 'lowLatency', 'autoCatchUp', 'steamArtSync', 'autoClaimPoints', 'autoClaimDrops', 'earnWatchPoints', 'chatEmotes7tv', 'chatEmotesBttv', 'chatEmotesFfz', 'chatAnimatedEmotes', 'chat7tvCosmetics', 'chatExtensions', 'navSounds', 'searchHistoryOn', 'continueWatchingOn', 'clipAutoplay', 'hideBlockedChat', 'chatMentions', 'checkUpdates', 'showPredictions', 'strongFocus', 'reduceMotion']) {
     if (k in patch) out[k] = !!patch[k];
   }
   if ('screenMargin' in patch) out.screenMargin = [0, 2.5, 5].includes(Number(patch.screenMargin)) && patch.screenMargin !== 'auto' ? Number(patch.screenMargin) : 0;

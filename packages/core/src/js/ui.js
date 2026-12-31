@@ -27,13 +27,14 @@ export function button(label, onClick, extra = {}) {
 
 let toastHost = null;
 /** Shows a toast; returns its node (remove it to end it early). */
-export function toast(message, ms = 3500, kind = '') {
+export function toast(message, ms = 3500, kind = '', host = null) {
   toastHost = toastHost || document.getElementById('toasts');
   const t = el('div', { class: `toast ${kind}`.trim(), role: 'status' }, message);
-  toastHost.append(t);
+  const target = host || toastHost;
+  target.append(t);
   setTimeout(() => t.classList.add('out'), ms);
   setTimeout(() => t.remove(), ms + 400);
-  while (toastHost.children.length > 3) toastHost.firstElementChild.remove();
+  while (target.children.length > 3) target.firstElementChild.remove();
   return t;
 }
 

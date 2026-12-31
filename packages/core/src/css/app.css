@@ -1168,3 +1168,14 @@ body.overlay-open #player-stage .pp-chip, body.video-only.player-active .pp-chip
 .pp-step { width: 3.2rem; font-size: 1.5rem; }
 .pp-presets { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
 .pp-payout, .pp-hint { text-align: center; color: var(--fg-dim); font-size: 0.9rem; }
+
+#live-alerts { position: fixed; z-index: 61; pointer-events: none; display: flex; flex-direction: column; gap: .6rem; max-width: calc(100vw - 2.8rem); }
+#live-alerts[data-position^="Top"] { top: 1.4rem; }
+#live-alerts[data-position^="Bottom"] { bottom: 1.4rem; flex-direction: column-reverse; }
+#live-alerts[data-position$="left"] { left: 1.4rem; }
+#live-alerts[data-position$="right"] { right: 1.4rem; }
+#live-alerts[data-position$="center"] { left: 50%; transform: translateX(-50%); }
+.live-content { display: flex; align-items: center; gap: .8rem; overflow-wrap: anywhere; }
+.live-content img { width: 3rem; height: 3rem; border-radius: 50%; }
+.live-detail { font-size: .9em; font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body.mini-player #live-alerts, body.video-only.player-active #live-alerts, body.pip #live-alerts { display: none; }

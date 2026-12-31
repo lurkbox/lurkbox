@@ -16,6 +16,8 @@ import { chatSettingsRows } from './settings-chat.js';
 import { LAYOUT_MODES, LAYOUT_LABELS } from '../../shared/layout-mode.js';
 import { subscriptionsView, blockedView } from '../social-ui.js';
 import { hasUpdates, updateRow } from '../updates.js';
+import { showAlert } from '../live-alerts.js';
+import { LIVE_POSITIONS, LIVE_DURATIONS } from '../../shared/settings.js';
 import { goLiveRows } from './settings-golive.js';
 import { LT, RT, hint } from '../input.js';
 import { focusEl } from '../focus.js';
@@ -266,6 +268,13 @@ export function settingsView() {
         chat: () => chatSettingsRows({ row, rerender, pickRow }).filter((n, i) => !(i === 0 && n && n.tagName === 'H2')),
         general: () => [
           goLiveRows({ row }),
+          ...(desktop ? [
+            H('Go-live notifications'),
+            row('Followed channels', toggle('liveAlerts'), 'Check for new streams every 30 seconds while Lurkbox is open.'),
+            row('Notification position', pickRow('livePosition', 'Notification position', LIVE_POSITIONS.map(value => ({ value, label: value })))),
+            row('Display duration', pickRow('liveDuration', 'Display duration', LIVE_DURATIONS.map(value => ({ value, label: value + ' seconds' })))),
+            row('Test notification', button('Preview', () => showAlert({ user_name: 'Lurkbox', game_name: 'Just Chatting', title: 'Notification preview' }, state.auth.user?.profile_image_url), { dataset: { setting: 'livePreview' } })),
+          ] : []),
           H(t('Lists')),
           row(t('Live channels sort'), pickRow('liveSort', t('Live channels sort'), LIVE_SORTS.map((x) => (x.value === 'viewers' ? { ...x, label: t('{label} (default)', { label: x.label }) } : x))), t('Order of the Live section on Following. Y there cycles it too.')),
           row(t('Offline channels sort'), pickRow('followSort', t('Offline channels sort'), SORTS.map((x) => (x.value === 'recent' ? { ...x, label: t('{label} (default)', { label: x.label }) } : x))), t('Order of the Offline section on Following. Y there cycles it too.')),
