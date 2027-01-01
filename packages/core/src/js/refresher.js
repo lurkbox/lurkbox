@@ -1,9 +1,13 @@
 // Auto-refresh for live lists (pure timing logic; unit-tested with fake timers).
 
+const LOAD_IDLE_MS = 300;
+const REFRESH_IDLE_MS = 3000;
+
 /**
  * Polls `load()` every `intervalMs` while `canRun()` is true. Runs immediately
  * on start and on resume. Backs off on 429 (Ratelimit-Reset) and network errors
- * (15 → 30 → 60 s). `apply(result)` is deferred while `isBusy()` (mid-navigation).
+ * (15 → 30 → 60 s). `apply(result)` is deferred while `isBusy(idleMs)` (navigated within idleMs): automatic
+ * refreshes of a list on screen wait longer, so cards don't change places right after a button press.
  */
 export class Poller {
   constructor({ load, apply, intervalMs = 15000, canRun = () => true, isBusy = () => false, onStatus = () => {}, now = () => Date.now() }) {
@@ -13,35 +17,38 @@ export class Poller {
     this.paused = false;
     this.errors = 0;
     this.inFlight = false;
+    this.shown = false;
+    this.applyTimer = null;
   }
 
-  start() { this.running = true; this.tick(); }
+  start({ shown = false } = {}) { this.running = true; this.shown = shown; this.tick({ auto: shown }); }
 
-  stop() { this.running = false; clearTimeout(this.timer); this.timer = null; }
+  stop() { this.running = false; clearTimeout(this.timer); clearTimeout(this.applyTimer); this.timer = null; }
 
   /** Re-check pause conditions; resuming refreshes immediately. */
   poke() {
     if (!this.running) return;
     const can = this.canRun();
     if (!can) { this.paused = true; clearTimeout(this.timer); this.timer = null; return; }
-    if (this.paused) { this.paused = false; this.tick(); }
+    if (this.paused) { this.paused = false; this.tick({ auto: true }); }
   }
 
   schedule(ms) {
     clearTimeout(this.timer);
-    if (this.running) this.timer = setTimeout(() => this.tick(), ms);
+    if (this.running) this.timer = setTimeout(() => this.tick({ auto: true }), ms);
   }
 
-  async tick() {
+  async tick({ auto = false } = {}) {
     if (!this.running) return;
     if (!this.canRun()) { this.paused = true; return; }
     if (this.inFlight) return;
     this.inFlight = true;
+    if (!auto) clearTimeout(this.applyTimer);
     try {
       const result = await this.load();
       this.errors = 0;
       this.onStatus('ok');
-      this.applyWhenIdle(result);
+      if (this.running) this.applyWhenIdle(result, auto && this.shown ? REFRESH_IDLE_MS : LOAD_IDLE_MS);
       this.schedule(this.intervalMs);
     } catch (e) {
       this.schedule(this.backoff(e));
@@ -61,8 +68,10 @@ export class Poller {
     return [15000, 30000, 60000][Math.min(this.errors - 1, 2)];
   }
 
-  applyWhenIdle(result) {
-    if (this.isBusy()) { setTimeout(() => this.applyWhenIdle(result), 300); return; }
+  applyWhenIdle(result, idleMs) {
+    clearTimeout(this.applyTimer);
+    if (this.isBusy(idleMs)) { this.applyTimer = setTimeout(() => this.applyWhenIdle(result, idleMs), 300); return; }
+    this.shown = true;
     this.apply(result);
   }
 }

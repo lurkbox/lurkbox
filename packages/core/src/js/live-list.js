@@ -30,7 +30,7 @@ export function liveListView({ id, title, header, load, empty }) {
       poller = new Poller({
         intervalMs: (Number(state.settings.refreshInterval) || 15) * 1000,
         canRun: () => nav.canPoll(),
-        isBusy: () => nav.isNavigating(),
+        isBusy: (idleMs) => nav.isNavigating(idleMs),
         onStatus: (s) => { status.textContent = s === 'offline' ? 'Offline, retrying…' : s === 'ratelimited' ? 'Rate limited, waiting…' : ''; },
         load: async () => (await load()).items,
         apply: (items) => {

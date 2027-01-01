@@ -136,7 +136,7 @@ const nav = {
     if (blurredAt && Date.now() - blurredAt > 60000) return false;
     return true;
   },
-  isNavigating() { return !!(input && input.lastDirAt && performance.now() - input.lastDirAt < 300); },
+  isNavigating(idleMs = 300) { return !!(input && input.lastNavAt && performance.now() - input.lastNavAt < idleMs); },
   pokePollers() { for (const p of pollers) p.poke(); },
 
   goTop(id, { focusContent = true } = {}) {

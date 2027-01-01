@@ -59,6 +59,7 @@ class FakeNode {
   }
   remove() {
     if (!this.parent) return;
+    if (this.contains(document.activeElement)) document.activeElement = body;
     this.parent.children = this.parent.children.filter((c) => c !== this);
     this.parent = null;
   }
@@ -359,5 +360,23 @@ test('slow channels arriving after the cap move auto-focus from Categories to th
     }
   } finally {
     mock.timers.reset();
+  }
+});
+
+test('a refresh that moves the focused card to another place keeps focus on it', async () => {
+  const { KeyedGrid } = await import('../src/js/grid.js');
+  const host = new FakeNode('div');
+  body.append(host);
+  try {
+    const card = (k) => { const n = new FakeNode('button'); n.className = 'card focusable'; n.textContent = k; n.childNodes = []; return n; };
+    const grid = new KeyedGrid(host, { key: (k) => k, render: card });
+    grid.set(['a', 'b', 'c', 'd']);
+    const c = host.children[2];
+    c.focus();
+    grid.set(['a', 'c', 'b', 'd']);
+    assert.deepEqual(host.children.map((n) => n.textContent), ['a', 'c', 'b', 'd']);
+    assert.equal(document.activeElement, c);
+  } finally {
+    host.remove();
   }
 });

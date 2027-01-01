@@ -95,7 +95,7 @@ export class Input {
 
   emit(action, source) {
     if (!this.deduper.accept(action, source === 'pad' ? 'pad' : 'key', performance.now())) return;
-    if (DIRECTIONS.includes(action)) this.lastDirAt = performance.now();
+    if (DIRECTIONS.includes(action) || action === B) this.lastNavAt = performance.now();
     if (source === 'pad' || source === 'key') soundForAction(action);
     this.dispatch(action, source);
   }
@@ -177,7 +177,7 @@ export class Input {
     }
     this.swallowAll = false;
     for (const i of [...this.padState.keys()]) if (!live.has(i)) this.padState.delete(i);
-    if (anyDir) this.lastDirAt = now; // holding = mid-navigation
+    if (anyDir) this.lastNavAt = now; // holding = mid-navigation
     if (fire.length && !this.acceptPad() && (this.blockLogged = (this.blockLogged || 0) + 1) <= 20) padLog(`dropped ${fire.join(',')}: window not focused`);
     if (!fire.length || !this.acceptPad()) return;
     this.mode.set('pad', lastType);

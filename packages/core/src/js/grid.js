@@ -388,7 +388,8 @@ export class KeyedGrid {
     });
     const target = focusAfterUpdate(oldKeys, newKeys, focusedKey);
     if (focusedKey) setTimeout(refreshMarquee, 60); // a refresh rewrote the focused card's text
-    if (!noRefocus && focusedKey && target !== focusedKey && target) focusEl(this.nodes.get(target), { instant: true });
+    const lost = target !== focusedKey || !this.nodes.get(target)?.contains(document.activeElement);
+    if (!noRefocus && focusedKey && target && lost) focusEl(this.nodes.get(target), { instant: true });
   }
 }
 

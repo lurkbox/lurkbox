@@ -136,7 +136,7 @@ export function searchView() {
         poller = new Poller({
           intervalMs: (Number(state.settings.refreshInterval) || 15) * 1000,
           canRun: () => nav.canPoll(),
-          isBusy: () => nav.isNavigating(),
+          isBusy: (idleMs) => nav.isNavigating(pendingMore ? undefined : idleMs),
           onStatus: (st) => { status.textContent = st === 'offline' ? 'Offline, retrying…' : st === 'ratelimited' ? 'Rate limited, waiting…' : ''; },
           load: () => loadPages((c) => tw.searchChannels(q, c), pages),
           apply: (r) => {

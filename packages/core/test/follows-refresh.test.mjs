@@ -109,6 +109,64 @@ test('updates are deferred while the user is mid-navigation', async () => {
   p.stop();
 });
 
+function navigatingPoller() {
+  let navAt = null;
+  const made = makePoller({ opts: { isBusy: (idleMs) => navAt !== null && Date.now() - navAt < idleMs } });
+  return { ...made, press: () => { navAt = Date.now(); } };
+}
+
+test('an automatic refresh waits for 3 s without navigation before it re-orders the list', async () => {
+  const { p, calls, setCan, press } = navigatingPoller();
+  p.start(); await flush();
+  assert.deepEqual(calls.apply, [1]);
+  setCan(false); p.poke();
+  setCan(true); press(); p.poke(); await flush();
+  mock.timers.tick(1000); press();
+  mock.timers.tick(2900); await flush();
+  assert.deepEqual(calls.apply, [1], 'still held 2.9 s after the last press');
+  mock.timers.tick(400); await flush();
+  assert.deepEqual(calls.apply, [1, 2]);
+  p.stop();
+});
+
+test('first loads and requested loads only wait out the press itself', async () => {
+  const { p, calls, press } = navigatingPoller();
+  press(); p.start(); await flush();
+  mock.timers.tick(300); await flush();
+  assert.deepEqual(calls.apply, [1], 'first load');
+  press(); p.tick(); await flush();
+  mock.timers.tick(300); await flush();
+  assert.deepEqual(calls.apply, [1, 2], 'Load more');
+  p.stop();
+});
+
+test('a list already on screen from the cache counts as shown', async () => {
+  const { p, calls, press } = navigatingPoller();
+  press(); p.start({ shown: true }); await flush();
+  mock.timers.tick(2700); await flush();
+  assert.deepEqual(calls.apply, []);
+  mock.timers.tick(300); await flush();
+  assert.deepEqual(calls.apply, [1]);
+  p.stop();
+});
+
+test('a held refresh never lands after a newer result or after the view is gone', async () => {
+  const { p, calls, press } = navigatingPoller();
+  p.start(); await flush();
+  mock.timers.tick(14900); press();
+  mock.timers.tick(100); await flush();
+  assert.equal(calls.load, 2);
+  p.tick(); await flush();
+  mock.timers.tick(5000); await flush();
+  assert.deepEqual(calls.apply, [1, 3]);
+  mock.timers.tick(9900); press();
+  mock.timers.tick(100); await flush();
+  assert.equal(calls.load, 4);
+  p.stop();
+  mock.timers.tick(10000); await flush();
+  assert.deepEqual(calls.apply, [1, 3]);
+});
+
 test('focus stays on the same id across a reorder, else moves to the nearest neighbour', () => {
   assert.equal(focusAfterUpdate(['a', 'b', 'c'], ['c', 'a', 'b'], 'b'), 'b');
   assert.equal(focusAfterUpdate(['a', 'b', 'c', 'd'], ['a', 'c', 'd'], 'b'), 'c', 'next neighbour first');

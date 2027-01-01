@@ -92,3 +92,10 @@ test('mouseover in mouse mode skips cards inside aria-busy views and focuses rea
   assert.equal(readyCard.focused, 1);
   assert.equal(document.activeElement, readyCard);
 });
+
+test('directions and Back count as navigation, other buttons do not', () => {
+  const inst = { deduper: { accept: () => true }, dispatch() {} };
+  const navAt = (action) => { inst.lastNavAt = null; Input.prototype.emit.call(inst, action, 'mouse'); return inst.lastNavAt; };
+  for (const a of ['UP', 'DOWN', 'LEFT', 'RIGHT', 'B']) assert.ok(navAt(a) > 0, a);
+  assert.equal(navAt('A'), null);
+});

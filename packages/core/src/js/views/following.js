@@ -320,7 +320,7 @@ export function followingView() {
       poller = new Poller({
         intervalMs: (Number(state.settings.refreshInterval) || 15) * 1000,
         canRun: () => nav.canPoll(),
-        isBusy: () => nav.isNavigating(),
+        isBusy: (idleMs) => nav.isNavigating(idleMs),
         onStatus: (s) => {
           if (s !== 'ok') {
             stopCapTracking();
@@ -341,7 +341,7 @@ export function followingView() {
       });
       if (cached) applyResult(cached);
       nav.registerPoller(poller);
-      poller.start();
+      poller.start({ shown: !!cached });
     },
   };
 }
